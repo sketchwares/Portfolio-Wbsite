@@ -1,0 +1,4 @@
+[{"capability":"code","source":"TanStack/Vite portfolio","outcome":"migrate","status":"done","next_action":"none"},
+{"capability":"database/auth","source":"none detected","outcome":"n/a","status":"verified","next_action":"none"},
+{"capability":"contact form email","source":"EmailJS (public key, client-side) with mailto fallback","outcome":"preserve","status":"done","next_action":"none"},
+{"capability":"resume PDF","source":"public/Francis-Galang-Resume.pdf","outcome":"migrate","status":"done","next_action":"none"}]
