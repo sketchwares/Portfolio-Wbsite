@@ -1,9 +1,16 @@
 // @ts-nocheck -- ported source written without exactOptionalPropertyTypes
 import { createFileRoute } from "@tanstack/react-router";
 import { AtelierScroll } from "@/components/AtelierScroll";
+import { PodcastShortsShowcase } from "@/components/PodcastShortsShowcase";
 import { getMediaAspectRatio } from "@/lib/media-aspect-ratio";
+import {
+  FALLBACK_PODSWISH_SHORTS,
+  PODCAST_MOTION_CATEGORY,
+  syncPodswishShorts,
+  type YouTubeShort,
+} from "@/lib/youtube-shorts";
 import { motion, useScroll, useTransform, AnimatePresence, useReducedMotion, useInView } from "framer-motion";
-import { useEffect, useMemo, useRef, useState, forwardRef } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, forwardRef } from "react";
 import {
   ArrowUpRight,
   Sparkles,
@@ -34,6 +41,8 @@ import {
   ArrowLeft,
   ArrowRight,
   Play,
+  Pause,
+  Star,
   Share2,
   ShoppingBag,
   SlidersHorizontal,
@@ -803,12 +812,12 @@ function Hero() {
       </div>
 
       <div className="relative mx-auto grid max-w-7xl grid-cols-1 items-center gap-14 px-5 lg:grid-cols-[1.15fr_1fr]">
-        <motion.div
-          initial={{ opacity: 0, y: 30 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.7 }}
-          style={{ y, opacity }}
-        >
+        <motion.div style={{ y, opacity }}>
+          <motion.div
+            initial={{ opacity: 0, y: 30 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.7 }}
+          >
           <motion.div
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
@@ -939,6 +948,7 @@ function Hero() {
               </div>
             ))}
           </div>
+          </motion.div>
         </motion.div>
 
         <motion.div
@@ -1093,6 +1103,7 @@ function HeroWorkspaceVisual({
             {/* Animated Playhead Line */}
             <motion.div
               className="absolute top-0 bottom-0 z-20 w-[2px] bg-gradient-to-b from-red-500 via-primary to-accent shadow-[0_0_8px_rgba(239,68,68,0.8)]"
+              initial={{ left: "0%" }}
               animate={{ left: ["0%", "100%"] }}
               transition={{ duration: 6, repeat: Infinity, ease: "linear" }}
             >
@@ -1697,105 +1708,298 @@ function BeforeAfterSection() {
   const [activeTab, setActiveTab] = useState(0);
   const [sliderPos, setSliderPos] = useState(50); // percentage 0 - 100
   const [isDragging, setIsDragging] = useState(false);
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [videoTime, setVideoTime] = useState(0);
+  const [videoDuration, setVideoDuration] = useState(6);
+
   const containerRef = useRef<HTMLDivElement>(null);
+  const afterVideoRef = useRef<HTMLVideoElement>(null);
+  const beforeVideoRef = useRef<HTMLVideoElement>(null);
 
   const showcases = [
     {
       id: "ugc",
-      category: "UGC Video Ad",
+      category: "UGC Video Ads",
+      mediaType: "video" as const,
+      aspectRatio: "9:16",
+      formatBadge: "9:16 Vertical Video · 6s Ad Cut",
       icon: Video,
-      title: "Raw UGC Footage → Final UGC Advertisement",
+      title: "Raw Creator Clip → High-Converting UGC Ad",
       description:
-        "Transformed unedited raw camera phone footage into a fast-paced, high-retention video ad with kinetic captions, hook overlays, and sound design.",
-      beforeLabel: "RAW FOOTAGE",
-      afterLabel: "FINAL UGC AD",
-      beforeNotes: ["Flat color profile", "Unedited audio", "No captions or hooks"],
-      afterNotes: ["Color graded & sharp", "Kinetic subtitles", "Pop-up graphics & sound FX"],
-      image: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=1200&q=80",
-      captionText: "🔥 STOP SCROLLING! Here's how this changed my daily workflow...",
-      ctaText: "SHOP NOW - 20% OFF",
-      badgeText: "HIGH-CONVERTING UGC AD",
+        "Transformed ungraded, unedited smartphone footage of a skincare creator into a thumb-stopping Reels & TikTok ad with warm color grading, tight punch-cut pacing, scroll-stopping hooks, and dynamic captions.",
+      beforeLabel: "Before · Raw Clip",
+      afterLabel: "After · UGC Ad",
+      beforeSrc: "/transformations/ugc-before.mp4",
+      afterSrc: "/transformations/ugc-after.mp4",
+      beforePoster: "/transformations/ugc-before-poster.jpg",
+      afterPoster: "/transformations/ugc-after-poster.jpg",
+      beforeNotes: [
+        "Flat ungraded bathroom lighting",
+        "Loose static smartphone framing",
+        "No hook, captions, or product CTA",
+      ],
+      afterNotes: [
+        "Warm skin-true commercial grade",
+        "Tight punch-in cuts & synced captions",
+        "Native Reels hook & product tag",
+      ],
       highlights: [
-        "Color Grading & Exposure Balancing",
-        "Kinetic Subtitles & Motion Typography",
-        "Strategic B-Roll & Sound FX Cues",
-        "Attention-Grabbing 3-Second Hook",
+        "3-Second Scroll-Stopping Hook Framing",
+        "Skin-Flattering Color & Exposure Grade",
+        "Beat-Synced Dynamic Social Captions",
+        "Native Reels/TikTok Conversion Tag",
       ],
     },
     {
       id: "graphic",
       category: "Graphic Design",
+      mediaType: "image" as const,
+      aspectRatio: "4:3",
+      formatBadge: "4:3 Campaign Poster · Print & Social",
       icon: Palette,
-      title: "Basic Image → Final Graphic Design",
+      title: "Cluttered Amateur Flyer → Editorial Brand Design",
       description:
-        "Upgraded a plain studio product capture into a glossy brand campaign banner with custom typography, shadow depth, and promotional badges.",
-      beforeLabel: "RAW PHOTO",
-      afterLabel: "FINAL GRAPHIC",
-      beforeNotes: ["Plain studio backdrop", "Flat lighting", "No brand context"],
-      afterNotes: ["Custom background glow", "Brand typography", "Depth shadows & badge"],
-      image: "https://images.unsplash.com/photo-1505740420928-5e560c06d30e?auto=format&fit=crop&w=1200&q=80",
-      captionText: "PREMIUM SOUND • LIMITED EDITION RELEASE",
-      ctaText: "EXPLORE COLLECTION",
-      badgeText: "CAMPAIGN AD CREATIVE",
+        "Redesigned an overcrowded, poorly balanced promotional layout into a cohesive specialty coffee campaign with deliberate typographic hierarchy, balanced negative space, and refined tonal harmony.",
+      beforeLabel: "Before · Amateur Layout",
+      afterLabel: "After · Brand Redesign",
+      beforeSrc: "/transformations/graphic-before.jpg",
+      afterSrc: "/transformations/graphic-after.jpg",
+      beforeNotes: [
+        "Clashing borders & boxed stickers",
+        "Crowded, unbalanced typography",
+        "Flat contrast with weak legibility",
+      ],
+      afterNotes: [
+        "Editorial serif & tracked sans hierarchy",
+        "Warm espresso tonal color harmony",
+        "Intentional whitespace & clean grid",
+      ],
       highlights: [
-        "Background Replacement & Glow Effects",
-        "Custom Brand Typography Hierarchy",
-        "Realistic Drop Shadows & Highlights",
-        "High-Contrast Promotional Badges",
+        "Editorial Visual Hierarchy & Type Pairing",
+        "Balanced Whitespace & Grid Alignment",
+        "Rich Color Grading & Contrast Control",
+        "Cohesive Commercial Brand Positioning",
       ],
     },
     {
       id: "product",
       category: "Product Ad Creative",
+      mediaType: "image" as const,
+      aspectRatio: "4:3",
+      formatBadge: "4:3 Paid Social · Performance Static",
       icon: Wand2,
-      title: "Product Image → Final Product Ad Creative",
+      title: "Plain Product Photo → Studio Performance Ad",
       description:
-        "Converted raw product shots into conversion-focused promotional ads designed to stand out in crowded social media feeds.",
-      beforeLabel: "RAW PRODUCT SHOT",
-      afterLabel: "FINAL PRODUCT AD",
-      beforeNotes: ["Monochrome background", "Flat shadows", "Low visual impact"],
-      afterNotes: ["Dynamic particle lighting", "Offer overlays", "Conversion CTA frame"],
-      image: "https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=1200&q=80",
-      captionText: "EXCLUSIVE DROP • UP TO 30% OFF TODAY",
-      ctaText: "CLAIM OFFER NOW",
-      badgeText: "E-COMMERCE AD CREATIVE",
+        "Elevated a dull, unretouched tabletop smartphone snapshot into a studio-grade paid social creative with sculpted lighting, natural depth shadows, clear benefit callouts, and conversion-focused typography.",
+      beforeLabel: "Before · Raw Snapshot",
+      afterLabel: "After · Studio Ad",
+      beforeSrc: "/transformations/product-before.jpg",
+      afterSrc: "/transformations/product-after.jpg",
+      beforeNotes: [
+        "Dull fluorescent flat exposure",
+        "No depth contrast or lighting polish",
+        "Zero value props or conversion hierarchy",
+      ],
+      afterNotes: [
+        "Sculpted studio light & micro-detail",
+        "Clean scannable benefit callouts",
+        "Verified social proof & launch CTA",
+      ],
       highlights: [
-        "Dynamic Product Lighting & Vignette",
-        "Offer Call-Out Badges & Micro-Copy",
-        "Social-First Aspect Ratio Optimization",
-        "Brand Color Palette Alignment",
+        "Studio Lighting Sculpt & Surface Retouching",
+        "Clean Benefit Callout Architecture",
+        "Social Proof & Conversion Offer Strip",
+        "Feed-Ready Visual Contrast & Polish",
       ],
     },
     {
-      id: "video",
+      id: "motion",
       category: "Motion & Short-Form",
+      mediaType: "video" as const,
+      aspectRatio: "9:16",
+      formatBadge: "9:16 Vertical Reel · 6s Motion Cut",
       icon: Film,
-      title: "Raw Video → Final Edited Video",
+      title: "Static Raw Footage → Dynamic Short-Form Edit",
       description:
-        "Enhanced static video clips with animated zoom cuts, pop-up graphics, motion graphics, and audio synchronization for Reels and Shorts.",
-      beforeLabel: "STATIC VIDEO CLIP",
-      afterLabel: "MOTION-ENHANCED EDIT",
-      beforeNotes: ["Single camera angle", "Static pacing", "Silent background"],
-      afterNotes: ["Zoom-cut punch-ins", "Sound effect cues", "Motion graphics & pop-ups"],
-      image: "https://images.unsplash.com/photo-1579632652768-6cb9dcf85912?auto=format&fit=crop&w=1200&q=80",
-      captionText: "⚡ ACCELERATE YOUR SHORT-FORM CONTENT",
-      ctaText: "WATCH FULL REEL",
-      badgeText: "SHORT-FORM MOTION EDIT",
+        "Turned a flat, low-energy raw rooftop clip into an energetic short-form motion piece using beat-synced zoom ramps, bold kinetic typography, animated pace telemetry UI, and punchy editorial grading.",
+      beforeLabel: "Before · Flat Static Clip",
+      afterLabel: "After · Motion Edit",
+      beforeSrc: "/transformations/motion-before.mp4",
+      afterSrc: "/transformations/motion-after.mp4",
+      beforePoster: "/transformations/motion-before-poster.jpg",
+      afterPoster: "/transformations/motion-after-poster.jpg",
+      beforeNotes: [
+        "Static single-frame lockoff",
+        "Washed-out desaturated flat profile",
+        "No kinetic titles or pacing rhythm",
+      ],
+      afterNotes: [
+        "Beat-synced zoom ramps & reframing",
+        "Kinetic sky-locked editorial titles",
+        "Animated pace HUD & punchy grade",
+      ],
       highlights: [
-        "Dynamic Zoom Cuts & Frame Re-framing",
-        "Sound FX & Beat-Synced Transitions",
-        "Pop-Up Micro-Graphics & Icons",
-        "Short-Form Retention Optimization",
+        "Dynamic Zoom Ramps & Rhythm Pacing",
+        "Kinetic Typography Locked to Negative Space",
+        "Clean Animated Telemetry & Callout UI",
+        "High-Contrast Athletic Editorial Grade",
       ],
     },
   ];
 
   const current = showcases[activeTab];
+  const isVideo = current.mediaType === "video";
+
+  // Synchronize dual video playback on tab mount & reduced-motion preference
+  useEffect(() => {
+    setVideoTime(0);
+    setVideoDuration(6);
+
+    if (!isVideo) {
+      setIsPlaying(false);
+      return;
+    }
+
+    const afterEl = afterVideoRef.current;
+    const beforeEl = beforeVideoRef.current;
+    if (!afterEl || !beforeEl) return;
+
+    try {
+      afterEl.muted = true;
+      beforeEl.muted = true;
+      afterEl.currentTime = 0;
+      beforeEl.currentTime = 0;
+    } catch {
+      // ignore unsupported media seeks
+    }
+
+    if (shouldReduceMotion) {
+      try {
+        afterEl.pause?.();
+        beforeEl.pause?.();
+      } catch {
+        // ignore pause errors
+      }
+      setIsPlaying(false);
+      return;
+    }
+
+    let cancelled = false;
+    const startSynced = async () => {
+      try {
+        afterEl.muted = true;
+        beforeEl.muted = true;
+        const p1 = afterEl.play?.();
+        const p2 = beforeEl.play?.();
+        await Promise.all([
+          p1 && typeof p1.then === "function" ? p1.catch(() => {}) : Promise.resolve(),
+          p2 && typeof p2.then === "function" ? p2.catch(() => {}) : Promise.resolve(),
+        ]);
+        if (!cancelled && !afterEl.paused) {
+          setIsPlaying(true);
+        }
+      } catch {
+        if (!cancelled) setIsPlaying(false);
+      }
+    };
+    startSynced();
+
+    return () => {
+      cancelled = true;
+      try {
+        afterEl.pause?.();
+        beforeEl.pause?.();
+      } catch {
+        // ignore cleanup pause errors
+      }
+    };
+  }, [activeTab, isVideo, shouldReduceMotion]);
+
+  const togglePlayPause = () => {
+    const afterEl = afterVideoRef.current;
+    const beforeEl = beforeVideoRef.current;
+    if (!afterEl || !beforeEl) return;
+
+    if (isPlaying) {
+      try {
+        afterEl.pause?.();
+        beforeEl.pause?.();
+      } catch {
+        // ignore pause errors
+      }
+      setIsPlaying(false);
+    } else {
+      try {
+        afterEl.muted = true;
+        beforeEl.muted = true;
+        beforeEl.currentTime = afterEl.currentTime;
+        const p1 = afterEl.play?.();
+        const p2 = beforeEl.play?.();
+        if (p1 && typeof p1.catch === "function") p1.catch(() => {});
+        if (p2 && typeof p2.catch === "function") p2.catch(() => {});
+        setIsPlaying(true);
+      } catch {
+        setIsPlaying(false);
+      }
+    }
+  };
+
+  const restartVideos = () => {
+    const afterEl = afterVideoRef.current;
+    const beforeEl = beforeVideoRef.current;
+    if (!afterEl || !beforeEl) return;
+
+    try {
+      afterEl.muted = true;
+      beforeEl.muted = true;
+      afterEl.currentTime = 0;
+      beforeEl.currentTime = 0;
+      setVideoTime(0);
+      const p1 = afterEl.play?.();
+      const p2 = beforeEl.play?.();
+      if (p1 && typeof p1.catch === "function") p1.catch(() => {});
+      if (p2 && typeof p2.catch === "function") p2.catch(() => {});
+      setIsPlaying(true);
+    } catch {
+      // ignore restart errors
+    }
+  };
+
+  const handleVideoSeek = (nextTime: number) => {
+    const clamped = Math.max(0, Math.min(nextTime, videoDuration || 6));
+    setVideoTime(clamped);
+    try {
+      if (afterVideoRef.current) afterVideoRef.current.currentTime = clamped;
+      if (beforeVideoRef.current) beforeVideoRef.current.currentTime = clamped;
+    } catch {
+      // ignore seek errors
+    }
+  };
+
+  const handleAfterTimeUpdate = () => {
+    const afterEl = afterVideoRef.current;
+    const beforeEl = beforeVideoRef.current;
+    if (!afterEl) return;
+
+    const t = afterEl.currentTime || 0;
+    setVideoTime(t);
+    if (afterEl.duration && Number.isFinite(afterEl.duration)) {
+      setVideoDuration(afterEl.duration);
+    }
+    if (beforeEl && Math.abs((beforeEl.currentTime || 0) - t) > 0.08) {
+      try {
+        beforeEl.currentTime = t;
+      } catch {
+        // ignore drift sync errors
+      }
+    }
+  };
 
   // Mouse / touch position calculator for slider
   const updateSliderPos = (clientX: number) => {
     if (!containerRef.current) return;
     const rect = containerRef.current.getBoundingClientRect();
+    if (!rect.width) return;
     const x = Math.max(0, Math.min(clientX - rect.left, rect.width));
     const percent = Math.round((x / rect.width) * 100);
     setSliderPos(percent);
@@ -1804,7 +2008,11 @@ function BeforeAfterSection() {
   const handlePointerDown = (e: React.PointerEvent) => {
     setIsDragging(true);
     updateSliderPos(e.clientX);
-    e.currentTarget.setPointerCapture(e.pointerId);
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // ignore pointer capture fallback
+    }
   };
 
   const handlePointerMove = (e: React.PointerEvent) => {
@@ -1817,11 +2025,325 @@ function BeforeAfterSection() {
     setIsDragging(false);
     try {
       e.currentTarget.releasePointerCapture(e.pointerId);
-    } catch {}
+    } catch {
+      // ignore pointer release fallback
+    }
+  };
+
+  const handleSliderKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === "ArrowLeft") {
+      e.preventDefault();
+      setSliderPos((prev) => Math.max(0, prev - 5));
+    } else if (e.key === "ArrowRight") {
+      e.preventDefault();
+      setSliderPos((prev) => Math.min(100, prev + 5));
+    } else if (e.key === "Home") {
+      e.preventDefault();
+      setSliderPos(0);
+    } else if (e.key === "End") {
+      e.preventDefault();
+      setSliderPos(100);
+    }
+  };
+
+  // Time-synced cues for UGC & Motion overlays (6s loop)
+  const ugcStep = videoTime < 2.0 ? 0 : videoTime < 4.1 ? 1 : 2;
+  const ugcHooks = [
+    "POV: You cut your morning routine down to 20 seconds",
+    "Zero sticky residue — absorbs before SPF",
+    "12-hour barrier glow with just three drops",
+  ];
+  const ugcCaptions = [
+    { lead: "I stopped layering", highlight: "five serums", tail: "every morning." },
+    { lead: "Three drops of", highlight: "Barrier C", tail: "right after cleansing." },
+    { lead: "Look at that", highlight: "natural glow", tail: "— zero filter." },
+  ];
+
+  const motionStep = videoTime < 1.5 ? 0 : videoTime < 3.1 ? 1 : videoTime < 4.6 ? 2 : 3;
+  const motionTitles = [
+    { top: "BUILT FOR", bottom: "THE DAWN." },
+    { top: "PACE", bottom: "LOCKED IN." },
+    { top: "ZERO", bottom: "EXCUSES." },
+    { top: "OWN THE", bottom: "ROOFTOP." },
+  ];
+  const motionPaces = ["4:58", "4:52", "4:46", "4:41"];
+  const motionSubtitles = [
+    "Quiet city. Clean cadence.",
+    "Every mile builds rhythm.",
+    "Hold form through the final split.",
+    "Consistency outperforms intensity.",
+  ];
+  const progressPct = Math.min(100, Math.max(0, (videoTime / (videoDuration || 6)) * 100));
+
+  const formatSec = (s: number) => `0:0${Math.min(6, Math.floor(s))}`;
+
+  // Category-specific razor-sharp HTML/CSS overlays for the AFTER layer
+  const renderAfterOverlay = () => {
+    if (current.id === "ugc") {
+      const cap = ugcCaptions[ugcStep];
+      return (
+        <div className="pointer-events-none absolute inset-0 flex flex-col justify-between p-4 sm:p-5">
+          {/* Top-right subtle Reels hook safe area */}
+          <div className="pt-9 flex justify-center">
+            <div className="max-w-[88%] rounded-lg bg-white/95 px-3 py-1.5 text-center shadow-[0_6px_20px_rgba(0,0,0,0.32)]">
+              <p className="text-[11px] sm:text-xs font-bold leading-snug tracking-tight text-neutral-950">
+                {ugcHooks[ugcStep]}
+              </p>
+            </div>
+          </div>
+
+          {/* Lower third: dynamic social captions + clean native product card */}
+          <div className="space-y-3">
+            <div className="bg-gradient-to-t from-black/80 via-black/40 to-transparent -mx-5 -mb-5 px-5 pt-10 pb-10">
+              <div className="mb-3 text-center">
+                <span className="inline-block rounded-md bg-black/75 px-2.5 py-1 text-[13px] sm:text-sm font-extrabold leading-snug tracking-tight text-white shadow-lg">
+                  {cap.lead}{" "}
+                  <span className="text-amber-300 underline decoration-amber-300/60 underline-offset-2">
+                    {cap.highlight}
+                  </span>{" "}
+                  {cap.tail}
+                </span>
+              </div>
+
+              <div className="flex items-center justify-between gap-2 rounded-xl bg-neutral-950/85 backdrop-blur-md border border-white/15 px-3 py-2 shadow-xl">
+                <div className="min-w-0">
+                  <div className="text-[10px] font-bold uppercase tracking-[0.14em] text-amber-300">
+                    Soléa Skincare
+                  </div>
+                  <div className="truncate text-xs font-semibold text-white">
+                    Barrier C Serum · 30ml
+                  </div>
+                </div>
+                <span className="shrink-0 rounded-md bg-white px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-neutral-950">
+                  Shop Now
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    if (current.id === "graphic") {
+      return (
+        <div className="pointer-events-none absolute inset-0">
+          {/* Subtle left editorial gradient scrim for crisp WCAG AA readability */}
+          <div className="absolute inset-0 bg-gradient-to-r from-[#0d0b09]/90 via-[#0d0b09]/52 to-transparent" />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#0d0b09]/70 via-transparent to-[#0d0b09]/35" />
+
+          <div className="relative flex h-full w-full flex-col justify-between p-5 sm:p-8">
+            {/* Top editorial masthead */}
+            <div className="flex items-center justify-between pt-5 sm:pt-0">
+              <div className="space-y-0.5">
+                <p className="text-[9px] sm:text-[10px] font-semibold uppercase tracking-[0.28em] text-[#d6b98c]">
+                  Kōhī Roastery · Kyoto
+                </p>
+                <p className="text-[9px] uppercase tracking-[0.22em] text-stone-300/75">
+                  Autumn Harvest · Lot 04
+                </p>
+              </div>
+            </div>
+
+            {/* Middle editorial typography locked to left negative space */}
+            <div className="max-w-[56%] sm:max-w-[52%] space-y-2.5 sm:space-y-3.5">
+              <h4 className="font-display text-3xl sm:text-5xl font-light leading-[0.95] tracking-tight text-[#f7f2ea]">
+                Single Origin
+                <span className="block italic text-[#d8b482]">Reserve.</span>
+              </h4>
+              <div className="h-px w-12 bg-[#d8b482]/70" />
+              <p className="text-[10px] sm:text-xs leading-relaxed text-stone-200/85 font-normal">
+                Hand-roasted in micro-batches for a velvet pour-over finish.
+              </p>
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[9px] sm:text-[10px] font-medium uppercase tracking-[0.18em] text-[#e8d6bc]">
+                <span>Dark Cacao</span>
+                <span className="text-[#d8b482]/60">·</span>
+                <span>Hazelnut</span>
+                <span className="text-[#d8b482]/60">·</span>
+                <span>Blood Orange</span>
+              </div>
+            </div>
+
+            {/* Bottom refined print-style footer */}
+            <div className="flex items-end justify-between border-t border-white/15 pt-3">
+              <span className="text-[9px] sm:text-[10px] uppercase tracking-[0.2em] text-stone-300/80">
+                250g Whole Bean · Washed Process
+              </span>
+              <span className="border border-[#d8b482]/60 bg-[#0d0b09]/70 px-3 py-1 text-[9px] sm:text-[10px] font-semibold uppercase tracking-[0.22em] text-[#f5e7cf]">
+                Order Roast
+              </span>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    if (current.id === "product") {
+      return (
+        <div className="pointer-events-none absolute inset-0">
+          {/* Subtle top & bottom framing scrims preserving product studio clarity */}
+          <div className="absolute inset-0 bg-gradient-to-b from-black/55 via-transparent to-black/75" />
+          <div className="absolute inset-0 bg-gradient-to-r from-black/50 via-transparent to-black/35" />
+
+          <div className="relative flex h-full w-full flex-col justify-between p-4 sm:p-7">
+            {/* Top-left brand + verified social proof */}
+            <div className="flex items-start justify-between gap-4 pt-6 sm:pt-2">
+              <div className="space-y-1">
+                <div className="text-[10px] sm:text-xs font-bold uppercase tracking-[0.26em] text-white">
+                  Aura Studio Pro
+                </div>
+                <div className="flex items-center gap-1.5 text-[10px] sm:text-[11px] font-medium text-amber-200/95">
+                  <Star className="h-3 w-3 fill-amber-300 text-amber-300" />
+                  <span>4.9 · 2,400+ Reviews</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Clean side benefit callouts arranged in open backdrop space */}
+            <div className="my-auto flex items-center justify-between gap-3">
+              <div className="space-y-2 sm:space-y-2.5 max-w-[42%]">
+                <div className="border-l-2 border-amber-300/80 bg-black/55 backdrop-blur-sm pl-2.5 pr-3 py-1.5">
+                  <div className="text-xs sm:text-sm font-bold text-white tabular-nums">40H Battery</div>
+                  <div className="text-[9px] sm:text-[10px] text-stone-300">Adaptive Hybrid ANC</div>
+                </div>
+                <div className="border-l-2 border-white/50 bg-black/55 backdrop-blur-sm pl-2.5 pr-3 py-1.5">
+                  <div className="text-xs sm:text-sm font-bold text-white tabular-nums">240g Titanium</div>
+                  <div className="text-[9px] sm:text-[10px] text-stone-300">Zero-Clamp Comfort</div>
+                </div>
+              </div>
+
+              <div className="hidden sm:block text-right">
+                <div className="border-r-2 border-amber-300/80 bg-black/55 backdrop-blur-sm pr-2.5 pl-3 py-1.5">
+                  <div className="text-xs sm:text-sm font-bold text-white tabular-nums">10-Min Charge</div>
+                  <div className="text-[9px] sm:text-[10px] text-stone-300">6 Hours Playback</div>
+                </div>
+              </div>
+            </div>
+
+            {/* Bottom studio performance ad conversion bar */}
+            <div className="flex items-center justify-between gap-3 rounded-xl bg-neutral-950/85 backdrop-blur-md border border-white/15 px-3.5 py-2.5 sm:px-4 sm:py-3">
+              <div>
+                <div className="text-[11px] sm:text-sm font-bold tracking-tight text-white">
+                  Studio-Grade Sound. Total Silence.
+                </div>
+                <div className="text-[9px] sm:text-[11px] text-stone-300">
+                  Launch Offer · Free 2-Day Shipping & 30-Day Trial
+                </div>
+              </div>
+              <span className="shrink-0 rounded-lg bg-white px-3 py-1.5 text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-neutral-950">
+                Shop Now
+              </span>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    // Motion & Short-Form ("motion")
+    const titleCue = motionTitles[motionStep];
+    return (
+      <div className="pointer-events-none absolute inset-0 flex flex-col justify-between p-4 sm:p-5">
+        {/* Top sky-locked kinetic editorial typography */}
+        <div className="pt-9 space-y-1.5">
+          <div className="inline-flex items-center gap-2 text-[9px] font-bold uppercase tracking-[0.26em] text-amber-300 drop-shadow">
+            <span>EP. 04</span>
+            <span className="h-px w-5 bg-amber-300/80" />
+            <span>CITY RUN CLUB</span>
+          </div>
+          <div
+            key={motionStep}
+            className="font-display text-3xl sm:text-4xl font-bold uppercase leading-[0.9] tracking-tight text-white drop-shadow-[0_4px_18px_rgba(0,0,0,0.65)] transition-all duration-200"
+          >
+            <div>{titleCue.top}</div>
+            <div className="text-amber-300">{titleCue.bottom}</div>
+          </div>
+        </div>
+
+        {/* Lower kinetic UI telemetry card + beat-synced caption */}
+        <div className="-mx-5 -mb-5 bg-gradient-to-t from-black/85 via-black/45 to-transparent px-5 pt-10 pb-10 space-y-2.5">
+          <div className="flex items-center justify-between gap-2 rounded-xl bg-neutral-950/80 backdrop-blur-md border border-white/15 px-3 py-2">
+            <div>
+              <div className="text-[9px] font-semibold uppercase tracking-[0.2em] text-stone-400">
+                Live Split
+              </div>
+              <div className="font-mono text-sm font-bold text-white tabular-nums">
+                {motionPaces[motionStep]} <span className="text-[10px] font-normal text-stone-400">/ km</span>
+              </div>
+            </div>
+            <div className="h-6 w-px bg-white/15" />
+            <div className="text-right">
+              <div className="text-[9px] font-semibold uppercase tracking-[0.2em] text-stone-400">
+                Cadence
+              </div>
+              <div className="font-mono text-sm font-bold text-amber-300 tabular-nums">
+                176 <span className="text-[10px] font-normal text-stone-400">spm</span>
+              </div>
+            </div>
+          </div>
+
+          <div className="text-center">
+            <span className="inline-block rounded bg-black/80 px-2.5 py-1 text-xs font-bold tracking-tight text-white">
+              {motionSubtitles[motionStep]}
+            </span>
+          </div>
+
+          {/* Animated rhythm progress bar */}
+          <div className="h-0.5 w-full overflow-hidden rounded-full bg-white/20">
+            <div
+              className="h-full bg-amber-300 transition-[width] duration-150 ease-linear"
+              style={{ width: `${progressPct}%` }}
+            />
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  // Category-specific authentic BEFORE overlay (amateur cluttered flyer ONLY for graphic; raw clean footage/photo for others)
+  const renderBeforeOverlay = () => {
+    if (current.id === "graphic") {
+      return (
+        <div className="pointer-events-none absolute inset-0 p-3 sm:p-5">
+          {/* Deliberately amateur, cluttered, poorly balanced flyer layout */}
+          <div className="h-full w-full border-4 border-dashed border-yellow-300/80 p-2.5 sm:p-4 flex flex-col justify-between bg-black/15">
+            <div className="flex items-start justify-between gap-2 pt-7 sm:pt-6">
+              <div className="bg-red-600 text-yellow-200 px-2 py-1 text-[10px] sm:text-xs font-black uppercase tracking-normal -rotate-2 shadow">
+                HOT NEW COFFEE!!
+              </div>
+              <div className="bg-yellow-300 text-red-700 border-2 border-red-600 px-2 py-0.5 text-[10px] sm:text-xs font-extrabold rotate-3">
+                20% OFF TODAY!
+              </div>
+            </div>
+
+            <div className="space-y-1 bg-white/80 text-neutral-900 px-2.5 py-2 max-w-[78%] border-2 border-neutral-800">
+              <div className="text-xs sm:text-base font-extrabold leading-tight font-sans">
+                FRESH ROASTED COFFEE BEANS AVAILABLE NOW
+              </div>
+              <div className="text-[9px] sm:text-[11px] font-semibold text-red-700 leading-tight">
+                Best Taste • Great Aroma • Dark Chocolate & Nuts Flavor!
+              </div>
+              <div className="text-[9px] sm:text-[10px] text-neutral-700">
+                Visit our shop or call us today for limited promo discount!!
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between text-[9px] sm:text-[10px] font-bold">
+              <span className="bg-blue-700 text-white px-2 py-0.5">BUY NOW!!</span>
+              <span className="bg-black/75 text-yellow-300 px-2 py-0.5">www.kohi-coffee-shop.com</span>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    // UGC, Product, and Motion "Before" states stay genuinely raw, clean, and unedited
+    return null;
   };
 
   return (
-    <section id="transformations" className="relative py-24 md:py-32 overflow-hidden bg-neutral-950/60 border-y border-white/5">
+    <section
+      id="transformations"
+      className="relative py-24 md:py-32 overflow-hidden bg-neutral-950/60 border-y border-white/5"
+    >
       {/* Background ambient lighting */}
       <div className="pointer-events-none absolute left-1/2 top-1/2 -z-10 h-[600px] w-full max-w-7xl -translate-x-1/2 -translate-y-1/2 rounded-full bg-gradient-to-br from-primary/10 via-accent/5 to-transparent blur-3xl opacity-60" />
 
@@ -1830,11 +2352,12 @@ function BeforeAfterSection() {
           eyebrow="Interactive Showcase"
           title={
             <>
-              FROM RAW MATERIAL<br />
+              FROM RAW MATERIAL
+              <br />
               <span className="text-gradient-accent">TO FINAL CREATIVE.</span>
             </>
           }
-          subtitle="I transform raw footage and visual ideas into polished content designed to capture attention."
+          subtitle="Slide across each real-world production piece to compare raw unedited inputs against the finished commercial output."
         />
 
         {/* Category Tabs Selector */}
@@ -1848,7 +2371,7 @@ function BeforeAfterSection() {
                 type="button"
                 onClick={() => {
                   setActiveTab(idx);
-                  setSliderPos(50); // Reset slider position when changing tab
+                  setSliderPos(50);
                 }}
                 className={`group inline-flex items-center gap-2 rounded-full px-4 py-2.5 text-xs font-bold uppercase tracking-wider transition-all duration-300 ${
                   isActive
@@ -1864,139 +2387,178 @@ function BeforeAfterSection() {
         </div>
 
         {/* Main Interactive Grid */}
-        <div className="grid gap-10 lg:grid-cols-[1.3fr_1fr] items-center">
-          {/* Left Column: Interactive Before / After Split Slider */}
+        <div className="grid gap-10 lg:grid-cols-[1.2fr_1fr] items-center">
+          {/* Left Column: Native-Ratio Interactive Before / After Stage */}
           <motion.div
             key={current.id}
-            initial={{ opacity: 0, scale: 0.98 }}
+            initial={{ opacity: 0, scale: 0.985 }}
             animate={{ opacity: 1, scale: 1 }}
-            transition={{ duration: 0.4 }}
+            transition={{ duration: 0.35 }}
             className="space-y-4"
           >
-            {/* Interactive Slider Frame */}
+            {/* Stage wrapper keeps 9:16 vertical videos centered & crisp and 4:3 images full-width */}
             <div
-              ref={containerRef}
-              onPointerDown={handlePointerDown}
-              onPointerMove={handlePointerMove}
-              onPointerUp={handlePointerUp}
-              className="relative aspect-[16/10] sm:aspect-[16/9] w-full overflow-hidden rounded-3xl border border-white/15 bg-neutral-900 shadow-2xl select-none cursor-ew-resize group"
+              className={
+                isVideo
+                  ? "relative mx-auto w-full rounded-3xl border border-white/10 bg-neutral-950/80 p-4 sm:p-6 flex flex-col items-center justify-center"
+                  : "w-full"
+              }
             >
-              {/* AFTER (FINAL CREATIVE) LAYER - Full background */}
-              <div className="absolute inset-0 h-full w-full">
-                <img
-                  src={current.image}
-                  alt={`${current.title} — Final Result`}
-                  className="h-full w-full object-cover filter contrast-[108%] saturate-[125%] brightness-[105%]"
-                  loading="lazy"
-                />
-                {/* Polished Graphic Overlays on After Side */}
-                <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/30 pointer-events-none" />
-
-                {/* Final Overlay Elements */}
-                <div className="absolute top-4 right-4 z-10 flex flex-col items-end gap-1">
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/20 backdrop-blur-md border border-emerald-500/40 px-3 py-1 text-[10px] font-extrabold text-emerald-300 uppercase tracking-widest">
-                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                    {current.afterLabel}
-                  </span>
-                </div>
-
-                {/* Simulated Subtitle & Motion Graphic Badges */}
-                <div className="absolute inset-x-6 bottom-6 z-10 space-y-3 pointer-events-none">
-                  <div className="inline-flex items-center gap-2 rounded-xl bg-black/80 backdrop-blur-xl border border-white/20 px-4 py-2 shadow-2xl text-xs font-semibold text-white">
-                    <Sparkles className="h-4 w-4 text-primary shrink-0" />
-                    <span>{current.captionText}</span>
-                  </div>
-
-                  <div className="flex items-center justify-between gap-4 pt-1">
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/30 backdrop-blur-md border border-primary/50 px-3 py-1 text-[10px] font-bold text-white uppercase tracking-wider">
-                      {current.badgeText}
-                    </span>
-
-                    <span className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-primary to-accent px-4 py-1.5 text-xs font-extrabold text-white shadow-glow">
-                      {current.ctaText}
-                      <ArrowUpRight className="h-3.5 w-3.5" />
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              {/* BEFORE (RAW) LAYER - Clipped container */}
+              {/* Interactive Slider Frame locked to exact native aspect ratio */}
               <div
-                className="absolute inset-y-0 left-0 overflow-hidden z-10 border-r border-white/30"
-                style={{ width: `${sliderPos}%` }}
+                ref={containerRef}
+                role="slider"
+                tabIndex={0}
+                aria-label={`${current.category} Before and After comparison`}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={sliderPos}
+                onKeyDown={handleSliderKeyDown}
+                onPointerDown={handlePointerDown}
+                onPointerMove={handlePointerMove}
+                onPointerUp={handlePointerUp}
+                className={`relative overflow-hidden rounded-2xl border border-white/15 bg-neutral-900 shadow-2xl select-none cursor-ew-resize group focus:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+                  isVideo
+                    ? "aspect-[9/16] w-full max-w-[320px] sm:max-w-[355px]"
+                    : "aspect-[4/3] w-full"
+                }`}
               >
-                {/* Fixed inner width container matching outer container */}
+                {/* AFTER (FINAL CREATIVE) LAYER */}
+                <div className="absolute inset-0 h-full w-full">
+                  {isVideo ? (
+                    <video
+                      ref={afterVideoRef}
+                      src={current.afterSrc}
+                      poster={current.afterPoster}
+                      playsInline
+                      loop
+                      preload="metadata"
+                      onTimeUpdate={handleAfterTimeUpdate}
+                      onLoadedMetadata={(e) => {
+                        const dur = e.currentTarget.duration;
+                        if (dur && Number.isFinite(dur)) setVideoDuration(dur);
+                      }}
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <img
+                      src={current.afterSrc}
+                      alt={`${current.title} — Final Creative`}
+                      className="h-full w-full object-cover"
+                    />
+                  )}
+
+                  {renderAfterOverlay()}
+
+                  {/* Crisp After Label */}
+                  <div className="pointer-events-none absolute top-3 right-3 z-10">
+                    <span className="inline-block rounded-md bg-neutral-950/80 backdrop-blur-md border border-emerald-400/35 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.14em] text-emerald-300">
+                      {current.afterLabel}
+                    </span>
+                  </div>
+                </div>
+
+                {/* BEFORE (RAW) LAYER — Pixel-locked CSS clipPath */}
                 <div
-                  className="absolute inset-y-0 left-0 h-full"
-                  style={{ width: containerRef.current ? containerRef.current.clientWidth : "100%" }}
+                  data-testid="before-after-raw-layer"
+                  className="absolute inset-0 z-10 h-full w-full overflow-hidden"
+                  style={{ clipPath: `inset(0 ${100 - sliderPos}% 0 0)` }}
                 >
-                  <img
-                    src={current.image}
-                    alt={`${current.title} — Raw Material`}
-                    className="h-full w-full object-cover filter grayscale-[40%] contrast-[85%] brightness-[88%]"
-                    loading="lazy"
-                  />
-                  {/* Camera HUD Viewfinder Watermark Overlay */}
-                  <div className="absolute inset-0 bg-black/20 pointer-events-none" />
+                  {isVideo ? (
+                    <video
+                      ref={beforeVideoRef}
+                      src={current.beforeSrc}
+                      poster={current.beforePoster}
+                      playsInline
+                      loop
+                      preload="metadata"
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <img
+                      src={current.beforeSrc}
+                      alt={`${current.title} — Raw Material`}
+                      className="h-full w-full object-cover"
+                    />
+                  )}
 
-                  {/* Corner Crosshairs */}
-                  <div className="absolute top-4 left-4 border-t-2 border-l-2 border-white/40 h-4 w-4" />
-                  <div className="absolute bottom-4 left-4 border-b-2 border-l-2 border-white/40 h-4 w-4" />
+                  {renderBeforeOverlay()}
 
-                  {/* Camera RAW Badge */}
-                  <div className="absolute top-4 left-4 z-10">
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-black/80 backdrop-blur-md border border-amber-500/40 px-3 py-1 text-[10px] font-extrabold text-amber-400 uppercase tracking-widest">
-                      <span className="h-2 w-2 rounded-full bg-amber-500" />
+                  {/* Crisp Before Label */}
+                  <div className="pointer-events-none absolute top-3 left-3 z-10">
+                    <span className="inline-block rounded-md bg-neutral-950/80 backdrop-blur-md border border-amber-400/35 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.14em] text-amber-300">
                       {current.beforeLabel}
                     </span>
                   </div>
+                </div>
 
-                  {/* Raw Notes overlay */}
-                  <div className="absolute bottom-6 left-6 z-10 hidden sm:block">
-                    <div className="rounded-xl bg-black/75 backdrop-blur-md border border-white/10 p-3 text-[11px] text-amber-200/90 space-y-1">
-                      <div className="font-bold text-amber-400 uppercase tracking-wider text-[10px]">Unedited State</div>
-                      {current.beforeNotes.map((note) => (
-                        <div key={note} className="flex items-center gap-1.5">
-                          <span className="h-1 w-1 rounded-full bg-amber-400" />
-                          <span>{note}</span>
-                        </div>
-                      ))}
-                    </div>
+                {/* SLIDER HANDLE LINE & THUMB */}
+                <div
+                  className="absolute inset-y-0 z-20 pointer-events-none -translate-x-1/2"
+                  style={{ left: `${sliderPos}%` }}
+                >
+                  <div className="h-full w-0.5 bg-white/90 shadow-[0_0_12px_rgba(255,255,255,0.45)]" />
+                  <div className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 left-1/2 flex h-10 w-10 sm:h-11 sm:w-11 items-center justify-center rounded-full bg-neutral-950/95 border border-primary text-white shadow-glow transition-transform duration-200 group-hover:scale-105">
+                    <ChevronsLeftRight className="h-4 w-4 text-primary" />
                   </div>
                 </div>
-              </div>
 
-              {/* SLIDER HANDLE LINE & THUMB */}
-              <div
-                className="absolute inset-y-0 z-20 pointer-events-none -translate-x-1/2"
-                style={{ left: `${sliderPos}%` }}
-              >
-                {/* Glowing vertical dividing line */}
-                <div className="h-full w-0.5 bg-gradient-to-b from-primary via-white to-accent shadow-glow" />
-
-                {/* Drag Handle Button */}
-                <div className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 left-1/2 flex h-11 w-11 sm:h-12 sm:w-12 items-center justify-center rounded-full bg-neutral-950/90 border-2 border-primary text-white shadow-glow transition-transform duration-200 group-hover:scale-105">
-                  <ChevronsLeftRight className="h-5 w-5 text-primary" />
+                {/* Subtle Drag Prompt */}
+                <div className="absolute bottom-2.5 left-1/2 -translate-x-1/2 z-20 pointer-events-none">
+                  <span className="inline-flex items-center gap-1.5 rounded-md bg-neutral-950/75 backdrop-blur-md border border-white/10 px-2.5 py-1 text-[10px] font-medium text-white/80 whitespace-nowrap">
+                    <SlidersHorizontal className="h-3 w-3 text-primary" /> Drag to compare
+                  </span>
                 </div>
               </div>
 
-              {/* Touch Drag Help Hint Overlay */}
-              <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-20 pointer-events-none">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-black/70 backdrop-blur-md border border-white/10 px-3 py-1 text-[10px] font-semibold text-white/70">
-                  <SlidersHorizontal className="h-3 w-3 text-primary" /> Drag or click to compare
-                </span>
-              </div>
+              {/* Synchronized Video Playback Controls (for Video Categories) */}
+              {isVideo && (
+                <div className="mt-4 flex w-full max-w-[355px] items-center gap-2.5 rounded-xl bg-white/[0.03] border border-white/10 px-3 py-2">
+                  <button
+                    type="button"
+                    onClick={togglePlayPause}
+                    aria-label={isPlaying ? "Pause comparison video" : "Play comparison video"}
+                    className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary/20 text-primary hover:bg-primary/30 transition"
+                  >
+                    {isPlaying ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={restartVideos}
+                    aria-label="Restart comparison video"
+                    className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white/5 text-stone-300 hover:bg-white/10 hover:text-white transition"
+                  >
+                    <RefreshCw className="h-3.5 w-3.5" />
+                  </button>
+
+                  <input
+                    type="range"
+                    min={0}
+                    max={videoDuration || 6}
+                    step={0.05}
+                    value={Math.min(videoTime, videoDuration || 6)}
+                    onChange={(e) => handleVideoSeek(parseFloat(e.target.value))}
+                    aria-label="Seek comparison video timeline"
+                    className="h-1 flex-1 cursor-pointer accent-primary"
+                  />
+
+                  <span className="shrink-0 font-mono text-[11px] text-stone-300 tabular-nums">
+                    {formatSec(videoTime)} / {formatSec(videoDuration)}
+                  </span>
+                </div>
+              )}
             </div>
 
             {/* Quick Position Controls */}
-            <div className="flex items-center justify-between gap-2 px-1">
-              <div className="flex items-center gap-1.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+              <div className="flex flex-wrap items-center gap-1.5">
                 <button
                   type="button"
                   onClick={() => setSliderPos(100)}
                   className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${
                     sliderPos === 100
-                      ? "bg-amber-500/20 text-amber-400 border border-amber-500/40"
+                      ? "bg-amber-500/20 text-amber-300 border border-amber-500/40"
                       : "glass text-muted-foreground hover:text-white"
                   }`}
                 >
@@ -2018,7 +2580,7 @@ function BeforeAfterSection() {
                   onClick={() => setSliderPos(0)}
                   className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${
                     sliderPos === 0
-                      ? "bg-emerald-500/20 text-emerald-400 border border-emerald-500/40"
+                      ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/40"
                       : "glass text-muted-foreground hover:text-white"
                   }`}
                 >
@@ -2026,8 +2588,8 @@ function BeforeAfterSection() {
                 </button>
               </div>
 
-              <div className="text-xs font-bold text-primary font-mono hidden sm:block">
-                {sliderPos}% Raw | {100 - sliderPos}% Final
+              <div className="text-xs font-semibold text-primary font-mono tabular-nums hidden sm:block">
+                {sliderPos}% Before · {100 - sliderPos}% After
               </div>
             </div>
           </motion.div>
@@ -2035,17 +2597,22 @@ function BeforeAfterSection() {
           {/* Right Column: Key Improvements & Transformation Breakdown */}
           <motion.div
             key={current.id + "-details"}
-            initial={{ opacity: 0, x: 20 }}
+            initial={{ opacity: 0, x: 16 }}
             animate={{ opacity: 1, x: 0 }}
-            transition={{ duration: 0.4 }}
+            transition={{ duration: 0.35 }}
             className="space-y-6"
           >
             <div className="glass-strong rounded-3xl border border-white/10 p-6 sm:p-8 space-y-6">
               <div>
-                <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-primary">
-                  Transformation Breakdown
-                </span>
-                <h3 className="mt-1 font-display text-2xl font-bold text-white">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-primary">
+                    Transformation Breakdown
+                  </span>
+                  <span className="text-[10px] font-medium uppercase tracking-[0.14em] text-stone-400">
+                    {current.formatBadge}
+                  </span>
+                </div>
+                <h3 className="mt-2 font-display text-2xl font-bold text-white">
                   {current.title}
                 </h3>
                 <p className="mt-2 text-xs sm:text-sm leading-relaxed text-muted-foreground font-normal">
@@ -2054,16 +2621,15 @@ function BeforeAfterSection() {
               </div>
 
               {/* Before vs After Contrast Comparison Cards */}
-              <div className="grid grid-cols-2 gap-3 pt-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
                 <div className="rounded-2xl bg-white/[0.02] border border-amber-500/20 p-3.5 space-y-2">
-                  <div className="flex items-center gap-1.5 text-xs font-bold uppercase text-amber-400">
-                    <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
+                  <div className="text-xs font-bold uppercase tracking-wider text-amber-300">
                     Before (Raw)
                   </div>
-                  <ul className="space-y-1 text-[11px] text-muted-foreground">
+                  <ul className="space-y-1.5 text-[11px] text-muted-foreground">
                     {current.beforeNotes.map((n) => (
-                      <li key={n} className="flex items-center gap-1.5">
-                        <span className="text-amber-500/80">•</span>
+                      <li key={n} className="flex items-start gap-1.5 leading-snug">
+                        <span className="mt-0.5 text-amber-400/80">•</span>
                         <span>{n}</span>
                       </li>
                     ))}
@@ -2071,14 +2637,13 @@ function BeforeAfterSection() {
                 </div>
 
                 <div className="rounded-2xl bg-white/[0.02] border border-emerald-500/20 p-3.5 space-y-2">
-                  <div className="flex items-center gap-1.5 text-xs font-bold uppercase text-emerald-400">
-                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                  <div className="text-xs font-bold uppercase tracking-wider text-emerald-300">
                     After (Final)
                   </div>
-                  <ul className="space-y-1 text-[11px] text-white/90 font-medium">
+                  <ul className="space-y-1.5 text-[11px] text-white/90 font-medium">
                     {current.afterNotes.map((n) => (
-                      <li key={n} className="flex items-center gap-1.5">
-                        <Check className="h-3 w-3 text-emerald-400 shrink-0" />
+                      <li key={n} className="flex items-start gap-1.5 leading-snug">
+                        <Check className="mt-0.5 h-3 w-3 text-emerald-400 shrink-0" />
                         <span>{n}</span>
                       </li>
                     ))}
@@ -2093,8 +2658,8 @@ function BeforeAfterSection() {
                 </div>
                 <div className="space-y-2">
                   {current.highlights.map((h) => (
-                    <div key={h} className="flex items-center gap-2 text-xs font-medium text-white/90">
-                      <div className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/20 text-primary">
+                    <div key={h} className="flex items-center gap-2.5 text-xs font-medium text-white/90">
+                      <div className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/15 text-primary">
                         <Check className="h-3 w-3" />
                       </div>
                       <span>{h}</span>
@@ -2406,13 +2971,21 @@ function Services() {
 }
 
 /* ---------------- Portfolio ---------------- */
-const CATEGORIES = ["All", "Graphic Design", "Video Editing", "UGC Ads", "AI Content", "Motion Graphics"] as const;
-type Cat = typeof CATEGORIES[number];
+const CATEGORIES = [
+  PODCAST_MOTION_CATEGORY,
+  "All",
+  "Video Editing",
+  "UGC Ads",
+  "Graphic Design",
+  "Motion Graphics",
+  "AI Content",
+] as const;
+type Cat = (typeof CATEGORIES)[number];
 
 type Media = { type: "video" | "image"; id: string; label?: string };
 type Project = {
   title: string;
-  cat: Exclude<Cat, "All">;
+  cat: Exclude<Cat, "All" | typeof PODCAST_MOTION_CATEGORY>;
   desc: string;
   myRole: string;
   objective: string;
@@ -2774,14 +3347,42 @@ function ProjectCard({
 
 function PortfolioSection() {
   const shouldReduceMotion = useHydratedReducedMotion();
-  const [moreCat, setMoreCat] = useState<Cat>("All");
+  const [activeCat, setActiveCat] = useState<Cat>(PODCAST_MOTION_CATEGORY);
   const [open, setOpen] = useState<Project | null>(null);
+  const [shorts, setShorts] = useState<YouTubeShort[]>(FALLBACK_PODSWISH_SHORTS);
+  const [isLoadingShorts, setIsLoadingShorts] = useState(false);
+  const [isSyncingShorts, setIsSyncingShorts] = useState(false);
 
-  const selectedProjects = PROJECTS.filter((p) => p.isFeatured);
-  const additionalProjects = PROJECTS.filter((p) => !p.isFeatured);
-  const filteredMoreProjects = additionalProjects.filter(
-    (p) => moreCat === "All" || p.cat === moreCat
-  );
+  const runShortsSync = useCallback(async (forceRefresh = false, signal?: AbortSignal) => {
+    setIsSyncingShorts(true);
+    if (forceRefresh) {
+      setIsLoadingShorts(false);
+    }
+    try {
+      const result = await syncPodswishShorts({ forceRefresh, signal });
+      if (!signal?.aborted && result.items.length > 0) {
+        setShorts(result.items);
+      }
+    } finally {
+      if (!signal?.aborted) {
+        setIsSyncingShorts(false);
+        setIsLoadingShorts(false);
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void runShortsSync(false, controller.signal);
+    return () => controller.abort();
+  }, [runShortsSync]);
+
+  const showShorts = activeCat === PODCAST_MOTION_CATEGORY || activeCat === "All";
+  const showProjects = activeCat !== PODCAST_MOTION_CATEGORY;
+  const filteredProjects =
+    activeCat === "All"
+      ? PROJECTS
+      : PROJECTS.filter((p) => p.cat === activeCat);
 
   useEffect(() => {
     if (!open) return;
@@ -2796,87 +3397,95 @@ function PortfolioSection() {
 
   return (
     <section id="portfolio" className="relative py-24 md:py-32 bg-neutral-950/60">
-      <div className="mx-auto max-w-7xl px-5 space-y-24 md:space-y-32">
-        {/* ==================== 1. SELECTED WORK SECTION ==================== */}
+      <div className="mx-auto max-w-7xl px-5 space-y-16 md:space-y-20">
+        {/* ==================== UNIFIED PORTFOLIO SHOWCASE ==================== */}
         <div>
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-12">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-10">
             <div>
-              <div className="inline-flex items-center gap-2 rounded-full border border-primary/30 bg-primary/10 px-3.5 py-1 text-[11px] font-bold uppercase tracking-widest text-primary mb-3 backdrop-blur-md">
-                <Sparkles className="h-3.5 w-3.5" />
-                <span>Curated Showcase</span>
-              </div>
+              <p className="text-xs font-semibold uppercase tracking-[0.22em] text-primary mb-2.5">
+                Selected Work
+              </p>
               <h2 className="font-display text-3xl sm:text-4xl md:text-5xl font-extrabold tracking-tight text-white">
-                SELECTED <span className="text-gradient-accent">WORK</span>
+                CREATIVE <span className="text-gradient-accent">PORTFOLIO</span>
               </h2>
               <p className="mt-3 text-base text-muted-foreground max-w-2xl leading-relaxed">
-                A curated selection of my highest-impact creative case studies spanning video editing, UGC ad campaigns, motion design, and AI content.
+                Explore my latest podcast motion graphics Shorts synced live from @podswish alongside curated video edits, UGC ads, and brand design case studies.
               </p>
             </div>
-            <div className="hidden md:flex items-center gap-2 text-xs font-mono text-muted-foreground bg-white/5 border border-white/10 px-4 py-2.5 rounded-xl backdrop-blur-sm">
-              <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
-              <span>{selectedProjects.length} Featured Case Studies</span>
+            <div className="text-xs text-stone-400 tabular-nums md:text-right">
+              <span>{shorts.length} Synced Podcast Shorts</span>
+              <span aria-hidden="true" className="mx-2">·</span>
+              <span>{PROJECTS.length} Case Studies</span>
             </div>
           </div>
 
-          {/* Curated Editorial Grid for Selected Work */}
-          <motion.div layout className="columns-1 md:columns-2 lg:columns-3 gap-6 lg:gap-8">
-            {selectedProjects.map((p, i) => (
-              <ProjectCard
-                key={p.title}
-                project={p}
-                index={i}
-                onSelect={() => setOpen(p)}
-                shouldReduceMotion={shouldReduceMotion}
+          {/* Primary Category Filter Bar — Defaults to "Podcast with Motion Graphics" */}
+          <div
+            role="tablist"
+            aria-label="Portfolio categories"
+            className="mb-10 flex flex-wrap items-center gap-2"
+          >
+            {CATEGORIES.map((c) => {
+              const isActive = activeCat === c;
+              return (
+                <button
+                  key={c}
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
+                  onClick={() => setActiveCat(c)}
+                  className={`rounded-lg px-4 py-2 text-xs sm:text-sm font-semibold tracking-wide transition-all duration-200 whitespace-nowrap shrink-0 ${
+                    isActive
+                      ? "bg-gradient-to-r from-primary to-accent text-white shadow-glow"
+                      : "border border-white/10 bg-white/[0.03] text-stone-300 hover:border-white/25 hover:bg-white/[0.07] hover:text-white"
+                  }`}
+                >
+                  {c}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="space-y-16">
+            {/* Synced 9:16 Podcast with Motion Graphics Shorts Grid */}
+            {showShorts && (
+              <PodcastShortsShowcase
+                shorts={shorts}
+                isLoading={isLoadingShorts}
+                isSyncing={isSyncingShorts}
+                onRefresh={() => void runShortsSync(true)}
               />
-            ))}
-          </motion.div>
-        </div>
+            )}
 
-        {/* ==================== 2. MORE CREATIVE WORK SECTION ==================== */}
-        <div>
-          <div className="text-center max-w-3xl mx-auto mb-10">
-            <div className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-4 py-1.5 text-[11px] font-bold uppercase tracking-widest text-accent mb-3">
-              <span>Additional Archive</span>
-            </div>
-            <h2 className="font-display text-3xl sm:text-4xl md:text-5xl font-extrabold tracking-tight text-white">
-              MORE CREATIVE <span className="text-gradient-accent">WORK</span>
-            </h2>
-            <p className="mt-3 text-base text-muted-foreground">
-              Explore additional video edits, localized ad campaigns, and motion graphics.
-            </p>
+            {/* Curated Multi-Discipline Projects Grid */}
+            {showProjects && (
+              <div className="space-y-6">
+                {activeCat === "All" && (
+                  <div className="flex items-center justify-between border-b border-white/10 pb-4">
+                    <div className="flex items-center gap-2 text-xs sm:text-sm text-stone-400">
+                      <span className="font-medium text-white">Curated Case Studies</span>
+                      <span aria-hidden="true">·</span>
+                      <span className="tabular-nums">{filteredProjects.length} Projects</span>
+                    </div>
+                  </div>
+                )}
+
+                <motion.div layout className="columns-1 md:columns-2 lg:columns-3 gap-6 lg:gap-8">
+                  <AnimatePresence mode="popLayout">
+                    {filteredProjects.map((p, i) => (
+                      <ProjectCard
+                        key={p.title}
+                        project={p}
+                        index={i}
+                        onSelect={() => setOpen(p)}
+                        shouldReduceMotion={shouldReduceMotion}
+                      />
+                    ))}
+                  </AnimatePresence>
+                </motion.div>
+              </div>
+            )}
           </div>
-
-          {/* Category Filter Bar for Additional Work */}
-          <div className="mb-10 flex flex-wrap justify-center gap-2 sm:gap-3">
-            {CATEGORIES.map((c) => (
-              <button
-                key={c}
-                onClick={() => setMoreCat(c)}
-                className={`rounded-full px-5 py-2.5 text-xs sm:text-sm font-semibold tracking-wide transition-all duration-300 ${
-                  moreCat === c
-                    ? "bg-gradient-to-r from-primary to-accent text-white shadow-glow scale-105"
-                    : "glass text-muted-foreground hover:text-white hover:border-white/20"
-                }`}
-              >
-                {c}
-              </button>
-            ))}
-          </div>
-
-          {/* Additional Work Grid */}
-          <motion.div layout className="columns-1 md:columns-2 lg:columns-3 gap-6 lg:gap-8">
-            <AnimatePresence mode="popLayout">
-              {filteredMoreProjects.map((p, i) => (
-                <ProjectCard
-                  key={p.title}
-                  project={p}
-                  index={i}
-                  onSelect={() => setOpen(p)}
-                  shouldReduceMotion={shouldReduceMotion}
-                />
-              ))}
-            </AnimatePresence>
-          </motion.div>
         </div>
 
         {/* View Full Portfolio Button */}
@@ -2884,7 +3493,11 @@ function PortfolioSection() {
           <button
             type="button"
             onClick={() =>
-              openExternal({ url: PORTFOLIO_URL, label: "Full Portfolio", description: "Browse the full selection of case studies and source files on Google Drive." })
+              openExternal({
+                url: PORTFOLIO_URL,
+                label: "Full Portfolio",
+                description: "Browse the full selection of case studies and source files on Google Drive.",
+              })
             }
             className="inline-flex items-center gap-2 rounded-full glass-strong border border-white/15 px-8 py-4 text-xs sm:text-sm font-bold uppercase tracking-wider text-white hover:bg-white/10 hover:border-primary/50 transition duration-300 shadow-xl group"
           >
@@ -3352,6 +3965,7 @@ const EMAILJS_TEMPLATE_ID = "template_3mw5oo7";
 const EMAILJS_PUBLIC_KEY = "BIOQ1B-sicwiUS405";
 
 const PROJECT_TYPE_OPTIONS = [
+  PODCAST_MOTION_CATEGORY,
   "Video Editing",
   "Graphic Design",
   "UGC Ads",
