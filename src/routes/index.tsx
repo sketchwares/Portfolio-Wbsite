@@ -4,9 +4,14 @@ import { AtelierScroll } from "@/components/AtelierScroll";
 import { PodcastShortsShowcase } from "@/components/PodcastShortsShowcase";
 import { getMediaAspectRatio } from "@/lib/media-aspect-ratio";
 import {
+  deduplicateAndSortVideos,
   FALLBACK_PODSWISH_SHORTS,
-  PODCAST_MOTION_CATEGORY,
+  MOTION_GRAPHICS_CATEGORY,
+  PODCAST_CATEGORY,
+  YOUTUBE_CHANNELS,
   syncPodswishShorts,
+  type AssignablePortfolioCategory,
+  type PortfolioCategory,
   type YouTubeShort,
 } from "@/lib/youtube-shorts";
 import { motion, useScroll, useTransform, AnimatePresence, useReducedMotion, useInView } from "framer-motion";
@@ -1300,7 +1305,7 @@ function CreativeShowcase() {
     () =>
       PROJECTS.map((p) => ({
         title: p.title,
-        cat: p.cat,
+        cat: p.categories.join(" · "),
         thumb: driveThumb(p.cover.id, 1000),
         isVideo: p.cover.type === "video",
       })),
@@ -2971,21 +2976,25 @@ function Services() {
 }
 
 /* ---------------- Portfolio ---------------- */
-const CATEGORIES = [
-  PODCAST_MOTION_CATEGORY,
+const CATEGORIES: readonly PortfolioCategory[] = [
+  PODCAST_CATEGORY,
+  MOTION_GRAPHICS_CATEGORY,
+  "UGC & Short-Form Ads",
+  "AI Video & Commercials",
+  "Video Editing & Post-Production",
+  "Static Ad Creatives",
   "All",
-  "Video Editing",
-  "UGC Ads",
-  "Graphic Design",
-  "Motion Graphics",
-  "AI Content",
 ] as const;
-type Cat = (typeof CATEGORIES)[number];
+type Cat = PortfolioCategory;
+type ProjectCategory = AssignablePortfolioCategory;
+type ProjectOrientation = "vertical" | "horizontal" | "square";
 
 type Media = { type: "video" | "image"; id: string; label?: string };
 type Project = {
+  id: string;
   title: string;
-  cat: Exclude<Cat, "All" | typeof PODCAST_MOTION_CATEGORY>;
+  categories: ProjectCategory[];
+  orientation: ProjectOrientation;
   desc: string;
   myRole: string;
   objective: string;
@@ -3001,9 +3010,12 @@ type Project = {
 };
 
 const PROJECTS: Project[] = [
+  // ==================== UGC & SHORT-FORM ADS (4 vertical 9:16 projects) ====================
   {
+    id: "short-form-video-creative",
     title: "Short-Form Video Creative",
-    cat: "Video Editing",
+    categories: ["UGC & Short-Form Ads"],
+    orientation: "vertical",
     desc: "Direct-response short-form video edit featuring dynamic pacing, hook structure, and kinetic captions.",
     myRole: "Video Editor & Motion Specialist",
     isFeatured: true,
@@ -3025,32 +3037,11 @@ const PROJECTS: Project[] = [
     ],
   },
   {
-    title: "AI Lip-Sync Testimonials",
-    cat: "AI Content",
-    desc: "Before/after AI lip-sync testimonials for D2C advertising creatives.",
-    myRole: "AI Video & Audio Specialist",
-    isFeatured: true,
-    objective: "To transform raw talking-head footage into hyper-realistic, platform-native AI video testimonials for direct-response paid social ad campaigns.",
-    whatIDid: [
-      "Retimed raw video footage and generated frame-accurate AI lip-synchronization",
-      "Matched color, grain, and ambient lighting between source clips and AI-generated passes",
-      "Formatted 9:16 vertical video deliverables optimized for TikTok and Instagram Reels",
-    ],
-    finalResult: "A set of high-fidelity 9:16 before-and-after AI lip-sync video assets ready for direct-response paid social testing.",
-    tools: ["ElevenLabs", "Runway", "CapCut", "Photoshop"],
-    gradient: "from-stone-500/50 to-primary/40",
-    icon: Sparkles,
-    driveUrl: "https://drive.google.com/drive/folders/1-qx7RAGL5tv0Dr3VFvNyAcmQTGc5hHrA",
-    cover: { type: "video", id: "1hm2v0iLSyZ-C7L5VjnP9DYE2_J9cOfPO" },
-    media: [
-      { type: "video", id: "1YjjRxSqGPnsAGXPeqeb4WczvQlchrDcb", label: "Before" },
-      { type: "video", id: "1hm2v0iLSyZ-C7L5VjnP9DYE2_J9cOfPO", label: "After (AI Lip-Sync)" },
-    ],
-  },
-  {
+    id: "caq-all-white-shoes-ugc",
     title: "CAQ All-White Shoes UGC",
-    cat: "UGC Ads",
-    desc: "High-converting UGC-style ad for CAQ all-white sneakers, edited for TikTok/Reels.",
+    categories: ["UGC & Short-Form Ads"],
+    orientation: "vertical",
+    desc: "High-converting UGC-style ad for CAQ all-white sneakers, edited for TikTok and Reels.",
     myRole: "Video Editor & UGC Ads Specialist",
     isFeatured: true,
     objective: "To produce a high-energy short-form video ad highlighting the style, comfort, and versatility of CAQ sneakers.",
@@ -3071,35 +3062,11 @@ const PROJECTS: Project[] = [
     ],
   },
   {
-    title: "PRACTS Static Product Ads",
-    cat: "Graphic Design",
-    desc: "Static ad creative system across three product lines: fountain, milk thistle, calming lotion.",
-    myRole: "Graphic Designer",
-    isFeatured: true,
-    objective: "To design a high-impact static ad creative suite across three distinct PRACTS product lines.",
-    whatIDid: [
-      "Created clean graphic layouts featuring product renders and key benefit callouts",
-      "Adapted graphics across 1:1 square, 4:5 vertical, and 9:16 story formats",
-      "Formatted typography and prepared localized text layers for ad testing",
-    ],
-    finalResult: "A cohesive static display ad creative system organized by product SKU and aspect ratio for paid social media campaigns.",
-    tools: ["Photoshop", "Illustrator", "Figma"],
-    gradient: "from-stone-500/40 to-stone-500/30",
-    icon: Palette,
-    driveUrl: "https://drive.google.com/drive/folders/1dvpNc-5_6DNCZvu71iqUs6ZS8kpJcEL0",
-    cover: { type: "image", id: "1bt4b7oPNFuAfmtFBBCfRd1SDlPNuQ3R3" },
-    media: [
-      { type: "image", id: "1bt4b7oPNFuAfmtFBBCfRd1SDlPNuQ3R3", label: "Concept 1" },
-      { type: "image", id: "1RaTnSC-DfpikcUKLbeHIJrIXuyolWA0f", label: "Concept 2" },
-      { type: "image", id: "1mbC36g-yL3W-C7CO-X2Lk3yjE7rDpfd9", label: "Hero product shot" },
-      { type: "image", id: "1yBQ8EqE2vqBWS94V9VfWA88eA1yAYINY", label: "1:1 variant" },
-      { type: "image", id: "1mkexhvaI5IAaj10p0ZBNCBRqZdFk8yRV", label: "Localized variant" },
-    ],
-  },
-  {
+    id: "ugc-ads-collection",
     title: "UGC Ads Collection",
-    cat: "UGC Ads",
-    desc: "Multi-brand UGC ad portfolio: Beeswax bags, incontinence wear, foundation, SmartMow, remineralizing gum.",
+    categories: ["UGC & Short-Form Ads"],
+    orientation: "vertical",
+    desc: "Multi-brand UGC ad portfolio spanning Beeswax bags, foundation, SmartMow, and remineralizing gum.",
     myRole: "UGC Video Editor & Multi-Language Localizer",
     isFeatured: true,
     objective: "To edit and produce UGC-style ad creatives across five consumer product brands for international paid social campaigns.",
@@ -3128,49 +3095,11 @@ const PROJECTS: Project[] = [
     ],
   },
   {
-    title: "Video Enhancement Reel",
-    cat: "Motion Graphics",
-    desc: "Enhancement and finishing pass — grade, stabilize, upscale, sound design.",
-    myRole: "Post-Production Specialist",
-    isFeatured: true,
-    objective: "To enhance raw mobile-captured footage into a high-definition, broadcast-ready visual showcase.",
-    whatIDid: [
-      "Applied AI-assisted upscaling and noise reduction on mobile video source clips",
-      "Executed custom color grading, contrast balancing, and cinematic grain pass",
-      "Layered ambient audio and sound effects to elevate the visual experience",
-    ],
-    finalResult: "A high-resolution post-production video reel demonstrating side-by-side video enhancement capabilities.",
-    tools: ["DaVinci Resolve", "Topaz Video AI", "Premiere Pro"],
-    gradient: "from-emerald-500/40 to-teal-500/30",
-    icon: Film,
-    driveUrl: "https://drive.google.com/file/d/1Js_d11U_3m53-Aqwv7h_UdZSePlUrpBY/view",
-    cover: { type: "video", id: "1Js_d11U_3m53-Aqwv7h_UdZSePlUrpBY" },
-    media: [{ type: "video", id: "1Js_d11U_3m53-Aqwv7h_UdZSePlUrpBY", label: "Enhancement reel" }],
-  },
-  {
-    title: "One Roofing Short Ads",
-    cat: "Video Editing",
-    desc: "Direct-response short ads for a roofing brand — problem, proof, CTA.",
-    myRole: "Video Editor & Motion Designer",
-    isFeatured: false,
-    objective: "To edit direct-response short ads that clearly communicate roofing services, build trust, and drive client inquiries.",
-    whatIDid: [
-      "Edited raw service footage into a problem-solution-CTA video sequence",
-      "Cleaned and normalized voice-over tracks for crisp audio clarity",
-      "Designed custom lower thirds and graphic callouts to reinforce key service trust cues",
-    ],
-    finalResult: "Direct-response short-form video ad deliverables produced in multiple aspect ratios for cross-platform distribution.",
-    tools: ["Premiere Pro", "CapCut", "After Effects"],
-    gradient: "from-amber-500/40 to-amber-500/40",
-    icon: Video,
-    driveUrl: "https://drive.google.com/file/d/19czW4uhNYNpTd82YhDULqCmbSss235FD/view",
-    cover: { type: "video", id: "19czW4uhNYNpTd82YhDULqCmbSss235FD" },
-    media: [{ type: "video", id: "19czW4uhNYNpTd82YhDULqCmbSss235FD", label: "Roofing Ad Cut" }],
-  },
-  {
+    id: "multi-language-ugc-ultimate-videos",
     title: "Multi-Language UGC Ultimate Videos",
-    cat: "UGC Ads",
-    desc: "Long-form 'Ultimate Video' UGC cuts localized across DE, FR, and NO markets.",
+    categories: ["UGC & Short-Form Ads"],
+    orientation: "vertical",
+    desc: "Long-form 'Ultimate Video' UGC cuts localized across German, French, and Norwegian markets.",
     myRole: "Video Editor & Post-Production Lead",
     isFeatured: false,
     objective: "To build comprehensive 'Ultimate Video' ad cuts adapted for German, French, and Norwegian consumer markets.",
@@ -3191,10 +3120,199 @@ const PROJECTS: Project[] = [
       { type: "video", id: "1AR2k4ztgHqMf3_QdHolFDi9YTPKZ0xx9", label: "Ultimate Video — NO" },
     ],
   },
+
+  // ==================== AI VIDEO & COMMERCIALS (01 -> 02 -> 03 vertical + 16:9 horizontal) ====================
   {
+    id: "ai-cinematic-ad-01",
+    title: "AI Cinematic Ad 01 — Interrogation Concept",
+    categories: ["AI Video & Commercials"],
+    orientation: "vertical",
+    desc: "Dramatic narrative commercial crafted with AI cinematography and sound design.",
+    myRole: "AI Commercial Director & Editor",
+    isFeatured: true,
+    objective: "To direct a suspenseful, cinema-grade vertical commercial using AI-generated scenes, lighting continuity, and layered sound design.",
+    whatIDid: [
+      "Storyboarded dramatic camera angles and interrogation lighting beats for maximum tension",
+      "Generated consistent character performances and matched color grading across cuts",
+      "Layered cinematic foley, room tone, and score swells for a theatrical finish",
+    ],
+    finalResult: "A vertical 9:16 narrative AI commercial built to stop scrollers with film-level atmosphere.",
+    tools: ["Runway", "Midjourney", "Premiere Pro", "ElevenLabs"],
+    gradient: "from-amber-500/40 to-stone-500/30",
+    icon: Sparkles,
+    driveUrl: "https://drive.google.com/file/d/1Pu64TwenatqRkWL_hPOyF9wg1FfPHYug/view?usp=drive_link",
+    cover: { type: "video", id: "1Pu64TwenatqRkWL_hPOyF9wg1FfPHYug" },
+    media: [
+      {
+        type: "video",
+        id: "1Pu64TwenatqRkWL_hPOyF9wg1FfPHYug",
+        label: "AI Cinematic Ad 01 — Interrogation Concept",
+      },
+    ],
+  },
+  {
+    id: "ai-cinematic-ad-02",
+    title: "AI Cinematic Ad 02 — Athletic Footwear Spec",
+    categories: ["AI Video & Commercials"],
+    orientation: "vertical",
+    desc: "High-energy AI-generated footwear commercial focused on product motion and lighting.",
+    myRole: "AI Commercial Director & Editor",
+    isFeatured: true,
+    objective: "To craft a bold, kinetic footwear spec commercial showcasing dynamic camera movement and studio product lighting.",
+    whatIDid: [
+      "Directed high-speed macro product transitions with controlled specular lighting",
+      "Cut motion sequences to punchy percussive sound design and rhythmic pacing",
+      "Graded highlights and shadow roll-off for a commercial sportswear look",
+    ],
+    finalResult: "An energetic 9:16 footwear spec ad demonstrating studio-level product visualization via AI.",
+    tools: ["Runway", "Kling AI", "Premiere Pro", "After Effects"],
+    gradient: "from-amber-500/40 to-stone-500/30",
+    icon: Sparkles,
+    driveUrl: "https://drive.google.com/file/d/1_H8mSouobUapOmIoHPZXB1Kk8lV3oN2J/view?usp=drive_link",
+    cover: { type: "video", id: "1_H8mSouobUapOmIoHPZXB1Kk8lV3oN2J" },
+    media: [
+      {
+        type: "video",
+        id: "1_H8mSouobUapOmIoHPZXB1Kk8lV3oN2J",
+        label: "AI Cinematic Ad 02 — Athletic Footwear Spec",
+      },
+    ],
+  },
+  {
+    id: "ai-cinematic-ad-03",
+    title: "AI Cinematic Ad 03 — Apparel Brand Story",
+    categories: ["AI Video & Commercials"],
+    orientation: "vertical",
+    desc: "Story-driven fashion commercial produced with realistic AI characters and pacing.",
+    myRole: "AI Commercial Director & Editor",
+    isFeatured: true,
+    objective: "To produce an editorial apparel brand story combining lifelike AI talent, wardrobe consistency, and measured visual pacing.",
+    whatIDid: [
+      "Developed cohesive editorial styling and lifelike character framing across scenes",
+      "Built a narrative arc balancing wide lifestyle establishing shots with garment close-ups",
+      "Finished with filmic grain, warm skin-tone grading, and atmospheric sound design",
+    ],
+    finalResult: "A vertical 9:16 fashion commercial tailored for paid social brand awareness campaigns.",
+    tools: ["Runway", "Midjourney", "Premiere Pro", "DaVinci Resolve"],
+    gradient: "from-amber-500/40 to-stone-500/30",
+    icon: Sparkles,
+    driveUrl: "https://drive.google.com/file/d/1R870BFkyhNvISMBkeCWlwFyYbXNzoF_e/view?usp=drive_link",
+    cover: { type: "video", id: "1R870BFkyhNvISMBkeCWlwFyYbXNzoF_e" },
+    media: [
+      {
+        type: "video",
+        id: "1R870BFkyhNvISMBkeCWlwFyYbXNzoF_e",
+        label: "AI Cinematic Ad 03 — Apparel Brand Story",
+      },
+    ],
+  },
+  {
+    id: "ai-lip-sync-testimonials",
+    title: "AI Lip-Sync Testimonials",
+    categories: ["AI Video & Commercials"],
+    orientation: "horizontal",
+    desc: "Before/after AI lip-sync testimonials engineered for multi-market D2C advertising creatives.",
+    myRole: "AI Video & Audio Specialist",
+    isFeatured: true,
+    objective: "To transform raw talking-head footage into hyper-realistic, platform-native AI video testimonials for direct-response paid social ad campaigns.",
+    whatIDid: [
+      "Retimed raw video footage and generated frame-accurate AI lip-synchronization",
+      "Matched color, grain, and ambient lighting between source clips and AI-generated passes",
+      "Delivered side-by-side before/after comparison cuts ready for paid social creative testing",
+    ],
+    finalResult: "A widescreen before-and-after AI lip-sync showcase proving natural speech accuracy for D2C ad scaling.",
+    tools: ["ElevenLabs", "Runway", "CapCut", "Photoshop"],
+    gradient: "from-stone-500/50 to-primary/40",
+    icon: Sparkles,
+    driveUrl: "https://drive.google.com/drive/folders/1-qx7RAGL5tv0Dr3VFvNyAcmQTGc5hHrA",
+    cover: { type: "video", id: "1hm2v0iLSyZ-C7L5VjnP9DYE2_J9cOfPO" },
+    media: [
+      { type: "video", id: "1YjjRxSqGPnsAGXPeqeb4WczvQlchrDcb", label: "Before" },
+      { type: "video", id: "1hm2v0iLSyZ-C7L5VjnP9DYE2_J9cOfPO", label: "After (AI Lip-Sync)" },
+    ],
+  },
+
+  // ==================== VIDEO EDITING & POST-PRODUCTION (2 horizontal 16:9 projects) ====================
+  {
+    id: "video-enhancement-reel",
+    title: "Video Enhancement Reel",
+    categories: ["Video Editing & Post-Production"],
+    orientation: "horizontal",
+    desc: "Post-production enhancement and finishing pass — color grading, stabilization, upscaling, and sound design.",
+    myRole: "Post-Production Specialist",
+    isFeatured: true,
+    objective: "To enhance raw mobile-captured footage into a high-definition, broadcast-ready visual showcase.",
+    whatIDid: [
+      "Applied AI-assisted upscaling and noise reduction on mobile video source clips",
+      "Executed custom color grading, contrast balancing, and cinematic grain pass",
+      "Layered ambient audio and sound effects to elevate the visual experience",
+    ],
+    finalResult: "A high-resolution post-production video reel demonstrating side-by-side video enhancement capabilities.",
+    tools: ["DaVinci Resolve", "Topaz Video AI", "Premiere Pro"],
+    gradient: "from-emerald-500/40 to-teal-500/30",
+    icon: Film,
+    driveUrl: "https://drive.google.com/file/d/1Js_d11U_3m53-Aqwv7h_UdZSePlUrpBY/view",
+    cover: { type: "video", id: "1Js_d11U_3m53-Aqwv7h_UdZSePlUrpBY" },
+    media: [{ type: "video", id: "1Js_d11U_3m53-Aqwv7h_UdZSePlUrpBY", label: "Enhancement reel" }],
+  },
+  {
+    id: "one-roofing-short-ads",
+    title: "One Roofing Short Ads",
+    categories: ["Video Editing & Post-Production"],
+    orientation: "horizontal",
+    desc: "Direct-response commercial edits for a roofing brand — problem, proof, and clear call-to-action.",
+    myRole: "Video Editor & Motion Designer",
+    isFeatured: false,
+    objective: "To edit direct-response short ads that clearly communicate roofing services, build trust, and drive client inquiries.",
+    whatIDid: [
+      "Edited raw service footage into a problem-solution-CTA video sequence",
+      "Cleaned and normalized voice-over tracks for crisp audio clarity",
+      "Designed custom lower thirds and graphic callouts to reinforce key service trust cues",
+    ],
+    finalResult: "Direct-response short-form video ad deliverables produced in widescreen and social ratios for cross-platform distribution.",
+    tools: ["Premiere Pro", "CapCut", "After Effects"],
+    gradient: "from-amber-500/40 to-amber-500/40",
+    icon: Video,
+    driveUrl: "https://drive.google.com/file/d/19czW4uhNYNpTd82YhDULqCmbSss235FD/view",
+    cover: { type: "video", id: "19czW4uhNYNpTd82YhDULqCmbSss235FD" },
+    media: [{ type: "video", id: "19czW4uhNYNpTd82YhDULqCmbSss235FD", label: "Roofing Ad Cut" }],
+  },
+
+  // ==================== STATIC AD CREATIVES (2 static ad systems) ====================
+  {
+    id: "practs-static-product-ads",
+    title: "PRACTS Static Product Ads",
+    categories: ["Static Ad Creatives"],
+    orientation: "square",
+    desc: "Static ad creative system across three product lines: fountain, milk thistle, and calming lotion.",
+    myRole: "Graphic Designer",
+    isFeatured: true,
+    objective: "To design a high-impact static ad creative suite across three distinct PRACTS product lines.",
+    whatIDid: [
+      "Created clean graphic layouts featuring product renders and key benefit callouts",
+      "Adapted graphics across 1:1 square, 4:5 vertical, and 9:16 story formats",
+      "Formatted typography and prepared localized text layers for ad testing",
+    ],
+    finalResult: "A cohesive static display ad creative system organized by product SKU and aspect ratio for paid social media campaigns.",
+    tools: ["Photoshop", "Illustrator", "Figma"],
+    gradient: "from-stone-500/40 to-stone-500/30",
+    icon: Palette,
+    driveUrl: "https://drive.google.com/drive/folders/1dvpNc-5_6DNCZvu71iqUs6ZS8kpJcEL0",
+    cover: { type: "image", id: "1bt4b7oPNFuAfmtFBBCfRd1SDlPNuQ3R3" },
+    media: [
+      { type: "image", id: "1bt4b7oPNFuAfmtFBBCfRd1SDlPNuQ3R3", label: "Concept 1" },
+      { type: "image", id: "1RaTnSC-DfpikcUKLbeHIJrIXuyolWA0f", label: "Concept 2" },
+      { type: "image", id: "1mbC36g-yL3W-C7CO-X2Lk3yjE7rDpfd9", label: "Hero product shot" },
+      { type: "image", id: "1yBQ8EqE2vqBWS94V9VfWA88eA1yAYINY", label: "1:1 variant" },
+      { type: "image", id: "1mkexhvaI5IAaj10p0ZBNCBRqZdFk8yRV", label: "Localized variant" },
+    ],
+  },
+  {
+    id: "localized-static-ad-creatives",
     title: "Localized Static Ad Creatives",
-    cat: "Graphic Design",
-    desc: "Static ad creatives localized across three PRACTS product lines and multiple languages.",
+    categories: ["Static Ad Creatives"],
+    orientation: "square",
+    desc: "Static ad creatives localized across three PRACTS product lines and five European languages.",
     myRole: "Graphic Designer & Production Specialist",
     isFeatured: false,
     objective: "To adapt static ad campaign graphics across multiple language markets while preserving brand consistency.",
@@ -3221,31 +3339,61 @@ const PROJECTS: Project[] = [
       { type: "image", id: "1IFcePGKZkcE0rjkLpkD89ryH3Ftpu86l", label: "Calming Lotion — FR" },
     ],
   },
-  ...[
-    "1Pu64TwenatqRkWL_hPOyF9wg1FfPHYug",
-    "1_H8mSouobUapOmIoHPZXB1Kk8lV3oN2J",
-    "1R870BFkyhNvISMBkeCWlwFyYbXNzoF_e",
-  ].map((id, n) => ({
-    title: `AI Cinematic Advertisement 0${n + 1}`,
-    cat: "AI Content" as const,
-    desc: "AI-generated cinematic advertisement.",
-    myRole: "AI Ads Creator",
-    isFeatured: false,
-    objective: "AI-generated cinematic advertisement.",
-    whatIDid: [] as string[],
-    finalResult: "",
-    tools: [] as string[],
-    gradient: "from-amber-500/40 to-stone-500/30",
-    icon: Sparkles,
-    driveUrl: `https://drive.google.com/file/d/${id}/view?usp=drive_link`,
-    cover: { type: "video" as const, id },
-    media: [{ type: "video" as const, id, label: `AI Cinematic Advertisement 0${n + 1}` }],
-  })),
 ];
 
 const driveThumb = (id: string, w = 1200) =>
   `https://drive.google.com/thumbnail?id=${id}&sz=w${w}`;
 const drivePreview = (id: string) => `https://drive.google.com/file/d/${id}/preview`;
+
+// Module-level thumbnail cache so tab switches never re-shimmer already-loaded Drive covers
+const LOADED_PROJECT_THUMBS = new Set<string>();
+
+function useCachedThumb(url: string) {
+  const imgRef = useRef<HTMLImageElement | null>(null);
+  const [loaded, setLoaded] = useState(() => LOADED_PROJECT_THUMBS.has(url));
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    setFailed(false);
+    if (LOADED_PROJECT_THUMBS.has(url)) {
+      setLoaded(true);
+      return;
+    }
+    const img = imgRef.current;
+    if (img && img.complete && img.naturalWidth > 0) {
+      LOADED_PROJECT_THUMBS.add(url);
+      setLoaded(true);
+    } else {
+      setLoaded(false);
+    }
+  }, [url]);
+
+  return {
+    imgRef,
+    loaded,
+    failed,
+    onLoad: () => {
+      LOADED_PROJECT_THUMBS.add(url);
+      setLoaded(true);
+    },
+    onError: () => {
+      setFailed(true);
+      setLoaded(false);
+    },
+  };
+}
+
+function getOrientationFrameClass(orientation: ProjectOrientation): string {
+  if (orientation === "vertical") return "aspect-[9/16]";
+  if (orientation === "horizontal") return "aspect-[16/9]";
+  return "aspect-[4/3]";
+}
+
+function getOrientationLabel(project: Project): string {
+  if (project.orientation === "vertical") return "9:16";
+  if (project.orientation === "horizontal") return "16:9";
+  return `${project.media.length} ${project.media.length === 1 ? "Asset" : "Assets"}`;
+}
 
 function ProjectCard({
   project,
@@ -3259,95 +3407,246 @@ function ProjectCard({
   shouldReduceMotion?: boolean;
 }) {
   const isVideo = project.cover.type === "video";
+  const thumbUrl = driveThumb(project.cover.id, 1200);
+  const { imgRef, loaded, failed, onLoad, onError } = useCachedThumb(thumbUrl);
+  const frameClass = getOrientationFrameClass(project.orientation);
+  const isStaticCreative = project.orientation === "square";
 
   return (
     <motion.button
-      layout
       type="button"
+      data-testid="portfolio-project-card"
+      data-project-title={project.title}
+      data-project-orientation={project.orientation}
       onClick={onSelect}
-      initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 16, scale: 0.98 }}
-      animate={shouldReduceMotion ? { opacity: 1 } : { opacity: 1, y: 0, scale: 1 }}
-      exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.96 }}
-      transition={{ duration: 0.35, delay: (index % 6) * 0.04, ease: EASE_CUBIC }}
-      whileHover={shouldReduceMotion ? undefined : { y: -4, transition: { duration: 0.25, ease: "easeOut" } }}
-      className="group relative mb-6 block w-full break-inside-avoid overflow-hidden rounded-2xl border border-white/10 bg-neutral-950 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-neutral-950 shadow-lg hover:border-white/20 hover:shadow-2xl transition-all duration-300"
+      initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 14 }}
+      animate={shouldReduceMotion ? { opacity: 1 } : { opacity: 1, y: 0 }}
+      transition={{ duration: 0.28, delay: Math.min(index, 5) * 0.035, ease: EASE_CUBIC }}
+      whileHover={shouldReduceMotion ? undefined : { y: -4, transition: { duration: 0.22, ease: "easeOut" } }}
+      className="group flex h-full w-full flex-col overflow-hidden rounded-2xl border border-white/10 bg-neutral-950 text-left shadow-lg transition-all duration-300 hover:border-white/25 hover:shadow-2xl focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-neutral-950"
     >
-      {/* Large Visual Preview Frame */}
-      <div className="relative w-full overflow-hidden bg-neutral-900">
-        {/* Natural thumbnail dimensions preserve the complete cover frame. */}
-        <img
-          src={driveThumb(project.cover.id, 1200)}
-          alt={project.title}
-          loading="lazy"
-          decoding="async"
-          className="block h-auto w-full object-contain"
-          onError={(e) => ((e.currentTarget.style.display = "none"))}
-        />
+      {/* Strict Aspect-Ratio Preview Frame with Smooth Dark Shimmer Skeleton */}
+      <div className={`relative ${frameClass} w-full overflow-hidden bg-neutral-900`}>
+        {!loaded && !failed && (
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 animate-pulse bg-gradient-to-br from-neutral-900 via-neutral-800/80 to-neutral-950"
+          />
+        )}
 
-        {/* Soft Dark Overlay on Hover */}
-        <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-transparent opacity-60 group-hover:opacity-80 transition-opacity duration-300 pointer-events-none" />
+        {!failed ? (
+          <img
+            ref={imgRef}
+            src={thumbUrl}
+            alt={project.title}
+            loading="lazy"
+            decoding="async"
+            referrerPolicy="no-referrer"
+            onLoad={onLoad}
+            onError={onError}
+            className={`h-full w-full transition-all duration-500 ease-out ${
+              isStaticCreative
+                ? "object-contain p-3 group-hover:scale-[1.02]"
+                : "object-cover group-hover:scale-[1.03]"
+            } ${loaded ? "opacity-100" : "opacity-0"}`}
+          />
+        ) : (
+          <div className="flex h-full w-full flex-col items-center justify-center bg-gradient-to-b from-neutral-900 to-neutral-950 p-6 text-center">
+            <span className="text-xs font-medium text-stone-400">{project.categories.join(" · ")}</span>
+            <p className="mt-2 font-display text-base font-semibold text-white">{project.title}</p>
+          </div>
+        )}
 
-        {/* Top Badges Bar */}
-        <div className="absolute top-3.5 left-3.5 right-3.5 flex items-center justify-between z-10 pointer-events-none">
-          {/* Category Tag */}
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-black/60 px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-white/90 backdrop-blur-md">
-            <span className={`h-1.5 w-1.5 rounded-full ${isVideo ? "bg-red-500" : "bg-accent"}`} />
-            {project.cat}
-          </span>
+        {/* Measured Dark Scrim for Clean Contrast */}
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/80 via-black/15 to-black/15 opacity-70 transition-opacity duration-300 group-hover:opacity-90" />
 
-          {/* Media Count / Video Badge */}
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-black/50 px-2.5 py-1 text-[10px] font-medium text-white/80 backdrop-blur-md">
-            {isVideo ? (
-              <>
-                <Video className="h-3 w-3 text-red-400" />
-                <span>Video</span>
-              </>
-            ) : (
-              <>
-                <Layers className="h-3 w-3 text-accent" />
-                <span>{project.media.length} {project.media.length === 1 ? "Asset" : "Assets"}</span>
-              </>
-            )}
-          </span>
+        {/* Centered Hover Action Trigger */}
+        <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center opacity-0 transition-opacity duration-250 group-hover:opacity-100">
+          <div className="inline-flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-xs font-bold uppercase tracking-wider text-neutral-950 shadow-xl translate-y-1.5 transition-transform duration-250 ease-out group-hover:translate-y-0">
+            {isVideo ? <Play className="h-3.5 w-3.5 fill-current" /> : <Eye className="h-3.5 w-3.5" />}
+            <span>{isVideo ? "Play Video" : "View Creatives"}</span>
+          </div>
         </div>
 
-        {/* Hover Action Trigger - Gentle Fade-in */}
-        <div className="absolute inset-0 flex items-center justify-center z-10 pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity duration-300">
-          <div className="inline-flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-xs font-bold uppercase tracking-wider text-black shadow-xl transform translate-y-2 group-hover:translate-y-0 transition-transform duration-300 ease-out">
-            <span>{isVideo ? "Play Video" : "View Case Study"}</span>
-            <ArrowRight className="h-3.5 w-3.5" />
-          </div>
+        {/* Unboxed Bottom Format Metadata */}
+        <div className="pointer-events-none absolute inset-x-4 bottom-3 z-10 flex items-center justify-between text-[11px] font-medium text-white/85 drop-shadow">
+          <span>{isVideo ? "Video Case Study" : "Static Ad Suite"}</span>
+          <span className="tabular-nums text-white/75">{getOrientationLabel(project)}</span>
         </div>
       </div>
 
-      {/* Clean Minimal Metadata Bar */}
-      <div className="p-5 bg-neutral-950 border-t border-white/10 transition-colors duration-300 group-hover:bg-neutral-900/50">
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0 space-y-1">
-            <span className="text-[11px] font-medium text-muted-foreground block truncate">
-              {project.myRole}
-            </span>
-            <h3 className="font-display text-base sm:text-lg font-bold text-white group-hover:text-primary transition-colors duration-200 leading-snug">
-              {project.title}
-            </h3>
+      {/* Equal-Height Editorial Metadata Footer */}
+      <div className="flex flex-1 flex-col justify-between gap-3 border-t border-white/10 bg-neutral-950 p-5 transition-colors duration-300 group-hover:bg-neutral-900/50">
+        <div className="space-y-1.5">
+          <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-medium text-stone-400">
+            <span className="text-primary">{project.categories.join(" · ")}</span>
+            <span aria-hidden="true">·</span>
+            <span className="truncate">{project.myRole}</span>
           </div>
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-white/10 text-white/70 group-hover:border-primary group-hover:bg-primary group-hover:text-white transition-all duration-300">
-            <ArrowRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5" />
-          </div>
+          <h3 className="font-display text-base font-bold leading-snug text-white transition-colors duration-200 group-hover:text-primary">
+            {project.title}
+          </h3>
+          <p className="text-xs leading-relaxed text-stone-400 line-clamp-2">
+            {project.desc}
+          </p>
         </div>
 
-        {/* Short Clean Description */}
-        <p className="mt-2 text-xs text-muted-foreground line-clamp-2 leading-relaxed">
-          {project.desc}
-        </p>
+        <div className="flex items-center justify-between border-t border-white/5 pt-3 text-xs">
+          <span className="font-medium text-stone-300 transition-colors group-hover:text-white">
+            {project.media.length > 1
+              ? `${project.media.length} Deliverables`
+              : isVideo
+                ? "Watch Preview"
+                : "Inspect Case Study"}
+          </span>
+          <span className="inline-flex items-center gap-1 text-stone-400 transition-colors group-hover:text-primary">
+            <span>Open</span>
+            <ArrowRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5" />
+          </span>
+        </div>
       </div>
     </motion.button>
   );
 }
 
+function HorizontalFeatureProjectCard({
+  project,
+  onSelect,
+  shouldReduceMotion,
+}: {
+  project: Project;
+  onSelect: () => void;
+  shouldReduceMotion?: boolean;
+}) {
+  const thumbUrl = driveThumb(project.cover.id, 1200);
+  const { imgRef, loaded, failed, onLoad, onError } = useCachedThumb(thumbUrl);
+
+  return (
+    <motion.button
+      type="button"
+      data-testid="ai-horizontal-showcase"
+      data-project-title={project.title}
+      data-project-orientation={project.orientation}
+      onClick={onSelect}
+      initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 14 }}
+      animate={shouldReduceMotion ? { opacity: 1 } : { opacity: 1, y: 0 }}
+      transition={{ duration: 0.3, ease: EASE_CUBIC }}
+      whileHover={shouldReduceMotion ? undefined : { y: -3, transition: { duration: 0.22, ease: "easeOut" } }}
+      className="group grid w-full grid-cols-1 overflow-hidden rounded-2xl border border-white/10 bg-neutral-950 text-left shadow-lg transition-all duration-300 hover:border-white/25 hover:shadow-2xl focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-neutral-950 lg:grid-cols-[1.35fr_1fr]"
+    >
+      {/* Strict 16:9 Widescreen Preview Frame */}
+      <div className="relative aspect-[16/9] w-full overflow-hidden bg-neutral-900">
+        {!loaded && !failed && (
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 animate-pulse bg-gradient-to-br from-neutral-900 via-neutral-800/80 to-neutral-950"
+          />
+        )}
+
+        {!failed ? (
+          <img
+            ref={imgRef}
+            src={thumbUrl}
+            alt={project.title}
+            loading="lazy"
+            decoding="async"
+            referrerPolicy="no-referrer"
+            onLoad={onLoad}
+            onError={onError}
+            className={`h-full w-full object-cover transition-all duration-500 ease-out group-hover:scale-[1.03] ${
+              loaded ? "opacity-100" : "opacity-0"
+            }`}
+          />
+        ) : (
+          <div className="flex h-full w-full flex-col items-center justify-center bg-gradient-to-b from-neutral-900 to-neutral-950 p-6 text-center">
+            <span className="text-xs font-medium text-stone-400">{project.categories.join(" · ")}</span>
+            <p className="mt-2 font-display text-lg font-semibold text-white">{project.title}</p>
+          </div>
+        )}
+
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/75 via-black/15 to-black/15 opacity-70 transition-opacity duration-300 group-hover:opacity-85" />
+
+        <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center">
+          <span className="flex h-14 w-14 items-center justify-center rounded-full bg-white/95 text-neutral-950 shadow-[0_10px_32px_rgba(0,0,0,0.5)] transition-transform duration-200 ease-out group-hover:scale-110">
+            <Play className="ml-0.5 h-6 w-6 fill-current" />
+          </span>
+        </div>
+
+        <div className="pointer-events-none absolute inset-x-4 bottom-3 z-10 flex items-center justify-between text-[11px] font-medium text-white/85 drop-shadow">
+          <span>Widescreen Showcase · Before &amp; After</span>
+          <span className="tabular-nums text-white/75">16:9</span>
+        </div>
+      </div>
+
+      {/* Editorial Description Panel */}
+      <div className="flex flex-col justify-between gap-6 border-t border-white/10 bg-neutral-950 p-6 sm:p-8 lg:border-t-0 lg:border-l">
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-stone-400">
+            <span className="text-primary">{project.categories.join(" · ")}</span>
+            <span aria-hidden="true">·</span>
+            <span>{project.myRole}</span>
+            <span aria-hidden="true">·</span>
+            <span className="tabular-nums">16:9 Widescreen</span>
+          </div>
+
+          <h3 className="font-display text-xl sm:text-2xl font-bold leading-snug text-white transition-colors duration-200 group-hover:text-primary">
+            {project.title}
+          </h3>
+
+          <p className="text-sm leading-relaxed text-stone-300">
+            {project.desc}
+          </p>
+
+          <p className="text-xs leading-relaxed text-stone-400">
+            {project.objective}
+          </p>
+
+          {project.tools.length > 0 && (
+            <div className="pt-1 text-xs text-stone-400">
+              <span className="text-stone-500">Tools: </span>
+              <span>{project.tools.join(" · ")}</span>
+            </div>
+          )}
+        </div>
+
+        <div className="flex items-center justify-between border-t border-white/10 pt-4 text-xs sm:text-sm">
+          <span className="font-medium text-stone-300">
+            {project.media.length} Comparison Cuts (Before &amp; After)
+          </span>
+          <span className="inline-flex items-center gap-1.5 font-semibold text-white transition-colors group-hover:text-primary whitespace-nowrap">
+            <span>Watch Comparison</span>
+            <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5" />
+          </span>
+        </div>
+      </div>
+    </motion.button>
+  );
+}
+
+function PortfolioGroupHeader({
+  title,
+  countLabel,
+  formatLabel,
+}: {
+  title: string;
+  countLabel: string;
+  formatLabel: string;
+}) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3.5">
+      <div className="flex flex-wrap items-center gap-2 text-xs sm:text-sm text-stone-400">
+        <span className="font-semibold text-white">{title}</span>
+        <span aria-hidden="true">·</span>
+        <span className="tabular-nums">{countLabel}</span>
+      </div>
+      <span className="text-xs font-medium text-stone-500 tabular-nums">{formatLabel}</span>
+    </div>
+  );
+}
+
 function PortfolioSection() {
   const shouldReduceMotion = useHydratedReducedMotion();
-  const [activeCat, setActiveCat] = useState<Cat>(PODCAST_MOTION_CATEGORY);
+  const [activeCat, setActiveCat] = useState<Cat>(PODCAST_CATEGORY);
   const [open, setOpen] = useState<Project | null>(null);
   const [shorts, setShorts] = useState<YouTubeShort[]>(FALLBACK_PODSWISH_SHORTS);
   const [isLoadingShorts, setIsLoadingShorts] = useState(false);
@@ -3361,7 +3660,7 @@ function PortfolioSection() {
     try {
       const result = await syncPodswishShorts({ forceRefresh, signal });
       if (!signal?.aborted && result.items.length > 0) {
-        setShorts(result.items);
+        setShorts(deduplicateAndSortVideos(result.items));
       }
     } finally {
       if (!signal?.aborted) {
@@ -3377,12 +3676,108 @@ function PortfolioSection() {
     return () => controller.abort();
   }, [runShortsSync]);
 
-  const showShorts = activeCat === PODCAST_MOTION_CATEGORY || activeCat === "All";
-  const showProjects = activeCat !== PODCAST_MOTION_CATEGORY;
-  const filteredProjects =
-    activeCat === "All"
-      ? PROJECTS
-      : PROJECTS.filter((p) => p.cat === activeCat);
+  // Preload project Drive cover thumbnails in the background so switching tabs feels instant
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const preloaders: HTMLImageElement[] = [];
+    for (const project of PROJECTS) {
+      const url = driveThumb(project.cover.id, 1200);
+      if (LOADED_PROJECT_THUMBS.has(url)) continue;
+      const img = new window.Image();
+      img.referrerPolicy = "no-referrer";
+      img.onload = () => {
+        LOADED_PROJECT_THUMBS.add(url);
+      };
+      img.src = url;
+      preloaders.push(img);
+    }
+    return () => {
+      for (const img of preloaders) {
+        img.onload = null;
+      }
+    };
+  }, []);
+
+  // Deduplicated unique YouTube videos & manual case studies (guarantees zero duplicates in "All")
+  const uniqueShorts = useMemo(() => deduplicateAndSortVideos(shorts), [shorts]);
+
+  const uniqueProjects = useMemo(() => {
+    const seen = new Set<string>();
+    return PROJECTS.filter((project) => {
+      if (seen.has(project.id)) return false;
+      seen.add(project.id);
+      return true;
+    });
+  }, []);
+
+  // Synced YouTube videos & matching channels for the active category tab
+  const activeSyncedVideos = useMemo(() => {
+    if (activeCat === "All") return uniqueShorts;
+    return uniqueShorts.filter((video) => video.categories.includes(activeCat));
+  }, [uniqueShorts, activeCat]);
+
+  const activeYouTubeChannels = useMemo(() => {
+    if (activeCat === "All") return YOUTUBE_CHANNELS;
+    return YOUTUBE_CHANNELS.filter((channel) => channel.categories.includes(activeCat));
+  }, [activeCat]);
+
+  const hasSyncedForActiveTab =
+    activeYouTubeChannels.length > 0 || activeSyncedVideos.length > 0;
+
+  // Standalone manual case studies per category (supporting multi-category arrays)
+  const ugcProjects = useMemo(
+    () => uniqueProjects.filter((p) => p.categories.includes("UGC & Short-Form Ads")),
+    [uniqueProjects],
+  );
+  const aiVerticalProjects = useMemo(
+    () =>
+      uniqueProjects.filter(
+        (p) => p.categories.includes("AI Video & Commercials") && p.orientation === "vertical",
+      ),
+    [uniqueProjects],
+  );
+  const aiHorizontalProjects = useMemo(
+    () =>
+      uniqueProjects.filter(
+        (p) => p.categories.includes("AI Video & Commercials") && p.orientation === "horizontal",
+      ),
+    [uniqueProjects],
+  );
+  const videoEditingProjects = useMemo(
+    () => uniqueProjects.filter((p) => p.categories.includes("Video Editing & Post-Production")),
+    [uniqueProjects],
+  );
+  const staticAdProjects = useMemo(
+    () => uniqueProjects.filter((p) => p.categories.includes("Static Ad Creatives")),
+    [uniqueProjects],
+  );
+  const podcastManualProjects = useMemo(
+    () => uniqueProjects.filter((p) => p.categories.includes(PODCAST_CATEGORY)),
+    [uniqueProjects],
+  );
+  const motionManualProjects = useMemo(
+    () => uniqueProjects.filter((p) => p.categories.includes(MOTION_GRAPHICS_CATEGORY)),
+    [uniqueProjects],
+  );
+
+  // Deduplicated case-study groups for "All" tab so multi-tagged manual projects never render twice
+  const allTabManualGroups = useMemo(() => {
+    const renderedIds = new Set<string>();
+    const takeUnique = (list: Project[]) =>
+      list.filter((project) => {
+        if (renderedIds.has(project.id)) return false;
+        renderedIds.add(project.id);
+        return true;
+      });
+
+    return {
+      ugc: takeUnique(ugcProjects),
+      aiVertical: takeUnique(aiVerticalProjects),
+      aiHorizontal: takeUnique(aiHorizontalProjects),
+      editing: takeUnique(videoEditingProjects),
+      staticAds: takeUnique(staticAdProjects),
+    };
+  }, [ugcProjects, aiVerticalProjects, aiHorizontalProjects, videoEditingProjects, staticAdProjects]);
 
   useEffect(() => {
     if (!open) return;
@@ -3394,6 +3789,166 @@ function PortfolioSection() {
       window.removeEventListener("keydown", onKey);
     };
   }, [open]);
+
+  const renderUgcGrid = (projects: Project[], showHeading: boolean) => {
+    if (projects.length === 0) return null;
+    return (
+      <div className="space-y-6" data-testid="portfolio-group-ugc">
+        {showHeading && (
+          <PortfolioGroupHeader
+            title="UGC & Short-Form Ads"
+            countLabel={`${projects.length} Projects`}
+            formatLabel="9:16 Vertical"
+          />
+        )}
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4 lg:gap-6">
+          {projects.map((project, index) => (
+            <ProjectCard
+              key={project.id}
+              project={project}
+              index={index}
+              onSelect={() => setOpen(project)}
+              shouldReduceMotion={shouldReduceMotion}
+            />
+          ))}
+        </div>
+      </div>
+    );
+  };
+
+  const renderAiCommercialsSection = (
+    verticalList: Project[],
+    horizontalList: Project[],
+    showHeading: boolean,
+  ) => {
+    if (verticalList.length === 0 && horizontalList.length === 0) return null;
+    return (
+      <div className="space-y-8" data-testid="portfolio-group-ai">
+        {showHeading && (
+          <PortfolioGroupHeader
+            title="AI Video & Commercials"
+            countLabel={`${verticalList.length + horizontalList.length} Projects`}
+            formatLabel="9:16 Vertical + 16:9 Showcase"
+          />
+        )}
+
+        {/* Sequential 01 -> 02 -> 03 Vertical AI Commercials Row */}
+        {verticalList.length > 0 && (
+          <div
+            data-testid="ai-vertical-grid"
+            className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3"
+          >
+            {verticalList.map((project, index) => (
+              <ProjectCard
+                key={project.id}
+                project={project}
+                index={index}
+                onSelect={() => setOpen(project)}
+                shouldReduceMotion={shouldReduceMotion}
+              />
+            ))}
+          </div>
+        )}
+
+        {/* Dedicated 16:9 Horizontal Showcase Row so 16:9 never breaks 9:16 alignment */}
+        {horizontalList.length > 0 && (
+          <div className="space-y-4">
+            {horizontalList.map((project) => (
+              <HorizontalFeatureProjectCard
+                key={project.id}
+                project={project}
+                onSelect={() => setOpen(project)}
+                shouldReduceMotion={shouldReduceMotion}
+              />
+            ))}
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  const renderVideoEditingGrid = (projects: Project[], showHeading: boolean) => {
+    if (projects.length === 0) return null;
+    return (
+      <div className="space-y-6" data-testid="portfolio-group-editing">
+        {showHeading && (
+          <PortfolioGroupHeader
+            title="Video Editing & Post-Production"
+            countLabel={`${projects.length} Projects`}
+            formatLabel="16:9 Widescreen"
+          />
+        )}
+        <div className="mx-auto grid max-w-5xl grid-cols-1 gap-6 md:grid-cols-2 lg:gap-8">
+          {projects.map((project, index) => (
+            <ProjectCard
+              key={project.id}
+              project={project}
+              index={index}
+              onSelect={() => setOpen(project)}
+              shouldReduceMotion={shouldReduceMotion}
+            />
+          ))}
+        </div>
+      </div>
+    );
+  };
+
+  const renderStaticAdsGrid = (projects: Project[], showHeading: boolean) => {
+    if (projects.length === 0) return null;
+    return (
+      <div className="space-y-6" data-testid="portfolio-group-static">
+        {showHeading && (
+          <PortfolioGroupHeader
+            title="Static Ad Creatives"
+            countLabel={`${projects.length} Systems`}
+            formatLabel="1:1 & 4:5 Display Suites"
+          />
+        )}
+        <div className="mx-auto grid max-w-5xl grid-cols-1 gap-6 md:grid-cols-2 lg:gap-8">
+          {projects.map((project, index) => (
+            <ProjectCard
+              key={project.id}
+              project={project}
+              index={index}
+              onSelect={() => setOpen(project)}
+              shouldReduceMotion={shouldReduceMotion}
+            />
+          ))}
+        </div>
+      </div>
+    );
+  };
+
+  const renderStandaloneProjects = (title: string, projects: Project[]) => {
+    if (projects.length === 0) return null;
+    const gridClass =
+      projects.length <= 2
+        ? "mx-auto grid max-w-5xl grid-cols-1 gap-6 md:grid-cols-2 lg:gap-8"
+        : projects.length === 3
+          ? "grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3"
+          : "grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4 lg:gap-6";
+
+    return (
+      <div className="space-y-6">
+        <PortfolioGroupHeader
+          title={`${title} Case Studies`}
+          countLabel={`${projects.length} ${projects.length === 1 ? "Project" : "Projects"}`}
+          formatLabel="Curated Deliverables"
+        />
+        <div className={gridClass}>
+          {projects.map((project, index) => (
+            <ProjectCard
+              key={project.id}
+              project={project}
+              index={index}
+              onSelect={() => setOpen(project)}
+              shouldReduceMotion={shouldReduceMotion}
+            />
+          ))}
+        </div>
+      </div>
+    );
+  };
 
   return (
     <section id="portfolio" className="relative py-24 md:py-32 bg-neutral-950/60">
@@ -3409,21 +3964,21 @@ function PortfolioSection() {
                 CREATIVE <span className="text-gradient-accent">PORTFOLIO</span>
               </h2>
               <p className="mt-3 text-base text-muted-foreground max-w-2xl leading-relaxed">
-                Explore my latest podcast motion graphics Shorts synced live from @podswish alongside curated video edits, UGC ads, and brand design case studies.
+                Explore podcast edits and motion graphics synced live from YouTube alongside UGC ads, AI commercials, post-production reels, and static ad systems.
               </p>
             </div>
             <div className="text-xs text-stone-400 tabular-nums md:text-right">
-              <span>{shorts.length} Synced Podcast Shorts</span>
+              <span>{uniqueShorts.length} Synced Videos</span>
               <span aria-hidden="true" className="mx-2">·</span>
-              <span>{PROJECTS.length} Case Studies</span>
+              <span>{uniqueProjects.length} Case Studies</span>
             </div>
           </div>
 
-          {/* Primary Category Filter Bar — Defaults to "Podcast with Motion Graphics" */}
+          {/* 7-Tab Portfolio Filter Bar — Defaults to "Podcast" */}
           <div
             role="tablist"
             aria-label="Portfolio categories"
-            className="mb-10 flex flex-wrap items-center gap-2"
+            className="mb-8 flex flex-wrap items-center gap-2"
           >
             {CATEGORIES.map((c) => {
               const isActive = activeCat === c;
@@ -3447,42 +4002,44 @@ function PortfolioSection() {
           </div>
 
           <div className="space-y-16">
-            {/* Synced 9:16 Podcast with Motion Graphics Shorts Grid */}
-            {showShorts && (
+            {/* Synced YouTube Showcase + Channel Filter Bar whenever the active tab contains synced YouTube videos */}
+            {hasSyncedForActiveTab && (
               <PodcastShortsShowcase
-                shorts={shorts}
+                shorts={activeSyncedVideos}
+                channels={activeYouTubeChannels}
+                activeCategoryLabel={activeCat}
                 isLoading={isLoadingShorts}
                 isSyncing={isSyncingShorts}
                 onRefresh={() => void runShortsSync(true)}
               />
             )}
 
-            {/* Curated Multi-Discipline Projects Grid */}
-            {showProjects && (
-              <div className="space-y-6">
-                {activeCat === "All" && (
-                  <div className="flex items-center justify-between border-b border-white/10 pb-4">
-                    <div className="flex items-center gap-2 text-xs sm:text-sm text-stone-400">
-                      <span className="font-medium text-white">Curated Case Studies</span>
-                      <span aria-hidden="true">·</span>
-                      <span className="tabular-nums">{filteredProjects.length} Projects</span>
-                    </div>
-                  </div>
-                )}
+            {activeCat === PODCAST_CATEGORY &&
+              renderStandaloneProjects(PODCAST_CATEGORY, podcastManualProjects)}
 
-                <motion.div layout className="columns-1 md:columns-2 lg:columns-3 gap-6 lg:gap-8">
-                  <AnimatePresence mode="popLayout">
-                    {filteredProjects.map((p, i) => (
-                      <ProjectCard
-                        key={p.title}
-                        project={p}
-                        index={i}
-                        onSelect={() => setOpen(p)}
-                        shouldReduceMotion={shouldReduceMotion}
-                      />
-                    ))}
-                  </AnimatePresence>
-                </motion.div>
+            {activeCat === MOTION_GRAPHICS_CATEGORY &&
+              renderStandaloneProjects(MOTION_GRAPHICS_CATEGORY, motionManualProjects)}
+
+            {activeCat === "UGC & Short-Form Ads" && renderUgcGrid(ugcProjects, true)}
+
+            {activeCat === "AI Video & Commercials" &&
+              renderAiCommercialsSection(aiVerticalProjects, aiHorizontalProjects, true)}
+
+            {activeCat === "Video Editing & Post-Production" &&
+              renderVideoEditingGrid(videoEditingProjects, true)}
+
+            {activeCat === "Static Ad Creatives" && renderStaticAdsGrid(staticAdProjects, true)}
+
+            {activeCat === "All" && (
+              <div className="space-y-16" data-testid="portfolio-all-grouped">
+                {renderUgcGrid(allTabManualGroups.ugc, true)}
+                {renderAiCommercialsSection(
+                  allTabManualGroups.aiVertical,
+                  allTabManualGroups.aiHorizontal,
+                  true,
+                )}
+                {renderVideoEditingGrid(allTabManualGroups.editing, true)}
+                {renderStaticAdsGrid(allTabManualGroups.staticAds, true)}
               </div>
             )}
           </div>
@@ -3755,7 +4312,7 @@ function ProjectModal({ project, onClose }: { project: Project | null; onClose: 
                     </div>
                     <div className="mt-1.5 inline-flex items-center gap-2 rounded-full glass px-3.5 py-1 text-xs font-semibold text-primary">
                       <project.icon className="h-3.5 w-3.5" />
-                      <span>{project.cat}</span>
+                      <span>{project.categories.join(" · ")}</span>
                     </div>
                   </div>
 
@@ -3965,12 +4522,12 @@ const EMAILJS_TEMPLATE_ID = "template_3mw5oo7";
 const EMAILJS_PUBLIC_KEY = "BIOQ1B-sicwiUS405";
 
 const PROJECT_TYPE_OPTIONS = [
-  PODCAST_MOTION_CATEGORY,
-  "Video Editing",
-  "Graphic Design",
-  "UGC Ads",
-  "Social Media Content",
-  "Product Advertising",
+  PODCAST_CATEGORY,
+  MOTION_GRAPHICS_CATEGORY,
+  "UGC & Short-Form Ads",
+  "AI Video & Commercials",
+  "Video Editing & Post-Production",
+  "Static Ad Creatives",
   "Other",
 ] as const;
 

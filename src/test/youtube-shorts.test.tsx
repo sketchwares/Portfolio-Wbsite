@@ -3,20 +3,27 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { PodcastShortsShowcase } from "@/components/PodcastShortsShowcase";
 import {
+  createShortItem,
   DEFAULT_YOUTUBE_CHANNEL_ID,
   FALLBACK_PODSWISH_SHORTS,
   fetchShortsViaRss,
   filterAndSortShorts,
+  getPlaylistIdForVideoType,
   getYouTubeEmbedUrl,
-  PODCAST_MOTION_CATEGORY,
+  MOTION_GRAPHICS_CATEGORY,
+  PODCAST_CATEGORY,
   PODSWISH_SHORTS_API_PATH,
   SHORTS_CACHE_KEY,
   syncPodswishShorts,
   toShortsPlaylistId,
+  toUploadsPlaylistId,
+  YOUTUBE_CHANNELS,
+  type YouTubeChannelConfig,
   type YouTubeShort,
 } from "@/lib/youtube-shorts";
 import { PortfolioPage } from "@/routes/index";
 import {
+  getPodswishShortsPayload,
   handlePodswishShortsRequest,
   parseYouTubeShortsAtomXml,
   resetPodswishServerCache,
@@ -60,8 +67,8 @@ afterEach(() => {
   window.localStorage.clear();
 });
 
-describe("Server-side /api/podswish-shorts endpoint", () => {
-  it("reads process.env.YOUTUBE_API_KEY, resolves @podswish -> UUSH, filters >= 2026-12-02, caches, and never leaks secret", async () => {
+describe("Server-side /api/podswish-shorts multi-channel & videoType endpoint", () => {
+  it("reads process.env.YOUTUBE_API_KEY, resolves @podswish -> UUSH, tags Podcast + Motion Graphics, caches, and never leaks secret", async () => {
     process.env.YOUTUBE_API_KEY = "super-secret-server-key-do-not-leak";
 
     const mockFetch = vi.fn(async (input: RequestInfo | URL) => {
@@ -117,6 +124,9 @@ describe("Server-side /api/podswish-shorts endpoint", () => {
     expect(data.cached).toBe(false);
     expect(data.items).toHaveLength(1);
     expect(data.items[0].id).toBe("NewVid12345");
+    expect(data.items[0].categories).toEqual([PODCAST_CATEGORY, MOTION_GRAPHICS_CATEGORY]);
+    expect(data.items[0].videoFormat).toBe("shorts");
+    expect(data.items[0].channelKey).toBe("podswish");
 
     // Subsequent request hits short server-side cache without calling YouTube again
     const cachedRes = await handlePodswishShortsRequest(
@@ -127,6 +137,54 @@ describe("Server-side /api/podswish-shorts endpoint", () => {
     const cachedData = await cachedRes.json();
     expect(cachedData.cached).toBe(true);
     expect(cachedData.items[0].id).toBe("NewVid12345");
+  });
+
+  it("syncs multiple channels with shorts (UUSH) and longform (UU) playlists cleanly", async () => {
+    const twoChannels: YouTubeChannelConfig[] = [
+      YOUTUBE_CHANNELS[0],
+      {
+        id: "motionstudio",
+        name: "Motion Studio",
+        handle: "@motionstudio",
+        channelId: "UC9999999999999999999999",
+        categories: [MOTION_GRAPHICS_CATEGORY],
+        videoType: "longform",
+        cutoffDate: "2026-12-02T00:00:00Z",
+      },
+    ];
+
+    const mockFetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes("playlist_id=UUSHu0tsTa0GovfEdNbpKikyQQ")) {
+        return new Response(
+          `<feed><entry><yt:videoId>PodVid00001</yt:videoId><title>PodSwish Edit</title><link rel="alternate" href="https://www.youtube.com/shorts/PodVid00001"/><published>2026-12-10T10:00:00Z</published></entry></feed>`,
+          { status: 200 },
+        );
+      }
+      if (url.includes("playlist_id=UU9999999999999999999999")) {
+        return new Response(
+          `<feed>
+            <entry><yt:videoId>LongVid0002</yt:videoId><title>Motion Reel Breakdown</title><link rel="alternate" href="https://www.youtube.com/watch?v=LongVid0002"/><published>2026-12-15T15:00:00Z</published></entry>
+            <entry><yt:videoId>SkipShort03</yt:videoId><title>Short Excluded From Longform Channel</title><link rel="alternate" href="https://www.youtube.com/shorts/SkipShort03"/><published>2026-12-15T14:00:00Z</published></entry>
+          </feed>`,
+          { status: 200 },
+        );
+      }
+      return new Response("Not Found", { status: 404 });
+    });
+
+    const payload = await getPodswishShortsPayload({
+      forceRefresh: true,
+      channels: twoChannels,
+      fetchImpl: mockFetch as unknown as typeof fetch,
+    });
+
+    expect(payload.source).toBe("youtube-rss");
+    expect(payload.items.map((item) => item.id)).toEqual(["LongVid0002", "PodVid00001"]);
+    expect(payload.items[0].videoFormat).toBe("longform");
+    expect(payload.items[0].categories).toEqual([MOTION_GRAPHICS_CATEGORY]);
+    expect(payload.items[1].videoFormat).toBe("shorts");
+    expect(payload.items[1].categories).toEqual([PODCAST_CATEGORY, MOTION_GRAPHICS_CATEGORY]);
   });
 
   it("falls back gracefully to server-side Shorts Atom XML RSS when YOUTUBE_API_KEY is unset", async () => {
@@ -184,13 +242,22 @@ describe("Server-side /api/podswish-shorts endpoint", () => {
   });
 });
 
-describe("Client YouTube Shorts sync & localStorage cache (@podswish)", () => {
-  it("converts UC channel ID to UUSH Shorts-only playlist ID", () => {
+describe("Client YouTube Shorts sync & playlist helpers", () => {
+  it("converts UC channel ID to UUSH (shorts) and UU (longform/all) playlists", () => {
     expect(toShortsPlaylistId(DEFAULT_YOUTUBE_CHANNEL_ID)).toBe("UUSHu0tsTa0GovfEdNbpKikyQQ");
-    expect(toShortsPlaylistId("UC1234567890123456789012")).toBe("UUSH1234567890123456789012");
+    expect(toUploadsPlaylistId(DEFAULT_YOUTUBE_CHANNEL_ID)).toBe("UUu0tsTa0GovfEdNbpKikyQQ");
+    expect(getPlaylistIdForVideoType(DEFAULT_YOUTUBE_CHANNEL_ID, "shorts")).toBe(
+      "UUSHu0tsTa0GovfEdNbpKikyQQ",
+    );
+    expect(getPlaylistIdForVideoType(DEFAULT_YOUTUBE_CHANNEL_ID, "longform")).toBe(
+      "UUu0tsTa0GovfEdNbpKikyQQ",
+    );
+    expect(getPlaylistIdForVideoType(DEFAULT_YOUTUBE_CHANNEL_ID, "all")).toBe(
+      "UUu0tsTa0GovfEdNbpKikyQQ",
+    );
   });
 
-  it("enforces Dec 2, 2026 cutoff, validates IDs, deduplicates, and sorts newest first", () => {
+  it("enforces Dec 2, 2026 cutoff, validates IDs, deduplicates while merging categories, and sorts newest first", () => {
     const raw: YouTubeShort[] = [
       {
         id: "oldShort111",
@@ -198,7 +265,10 @@ describe("Client YouTube Shorts sync & localStorage cache (@podswish)", () => {
         publishedAt: "2026-12-01T23:59:59Z",
         thumbnailUrl: "",
         fallbackThumbnailUrl: "",
-        category: PODCAST_MOTION_CATEGORY,
+        categories: [PODCAST_CATEGORY],
+        videoFormat: "shorts",
+        channelKey: "podswish",
+        channelName: "PodSwish",
         channelHandle: "@podswish",
       },
       {
@@ -207,7 +277,22 @@ describe("Client YouTube Shorts sync & localStorage cache (@podswish)", () => {
         publishedAt: "2026-12-13T23:40:15Z",
         thumbnailUrl: "",
         fallbackThumbnailUrl: "",
-        category: PODCAST_MOTION_CATEGORY,
+        categories: [PODCAST_CATEGORY],
+        videoFormat: "shorts",
+        channelKey: "podswish",
+        channelName: "PodSwish",
+        channelHandle: "@podswish",
+      },
+      {
+        id: "0ypnU0Sh4oY",
+        title: "Duplicate ID with extra category",
+        publishedAt: "2026-12-13T23:40:15Z",
+        thumbnailUrl: "",
+        fallbackThumbnailUrl: "",
+        categories: [MOTION_GRAPHICS_CATEGORY],
+        videoFormat: "shorts",
+        channelKey: "podswish",
+        channelName: "PodSwish",
         channelHandle: "@podswish",
       },
       {
@@ -216,7 +301,10 @@ describe("Client YouTube Shorts sync & localStorage cache (@podswish)", () => {
         publishedAt: "2026-12-14T23:00:22Z",
         thumbnailUrl: "",
         fallbackThumbnailUrl: "",
-        category: PODCAST_MOTION_CATEGORY,
+        categories: [PODCAST_CATEGORY, MOTION_GRAPHICS_CATEGORY],
+        videoFormat: "shorts",
+        channelKey: "podswish",
+        channelName: "PodSwish",
         channelHandle: "@podswish",
       },
       {
@@ -225,14 +313,17 @@ describe("Client YouTube Shorts sync & localStorage cache (@podswish)", () => {
         publishedAt: "2026-12-15T00:00:00Z",
         thumbnailUrl: "",
         fallbackThumbnailUrl: "",
-        category: PODCAST_MOTION_CATEGORY,
+        categories: [PODCAST_CATEGORY],
+        videoFormat: "shorts",
+        channelKey: "podswish",
+        channelName: "PodSwish",
         channelHandle: "@podswish",
       },
     ];
 
     const filtered = filterAndSortShorts(raw);
     expect(filtered.map((item) => item.id)).toEqual(["Oelxf1jF4oU", "0ypnU0Sh4oY"]);
-    expect(filtered[0].category).toBe(PODCAST_MOTION_CATEGORY);
+    expect(filtered[1].categories).toEqual([PODCAST_CATEGORY, MOTION_GRAPHICS_CATEGORY]);
   });
 
   it("fetches from /api/podswish-shorts first, caches in localStorage, and supports forceRefresh", async () => {
@@ -244,17 +335,13 @@ describe("Client YouTube Shorts sync & localStorage cache (@podswish)", () => {
           source: "youtube-api-v3",
           cached: false,
           fetchedAt: Date.now(),
-          statusMessage: "[PodSwish Sync] Loaded 1 Shorts via YouTube Data API v3.",
+          statusMessage: "[YouTube Sync] Loaded 1 videos via YouTube Data API v3.",
           items: [
-            {
-              id: "ServerVid01",
-              title: "Synced via Secure Server Endpoint",
-              publishedAt: "2026-12-15T14:00:00Z",
-              thumbnailUrl: "https://i.ytimg.com/vi/ServerVid01/oar2.jpg",
-              fallbackThumbnailUrl: "https://i.ytimg.com/vi/ServerVid01/hqdefault.jpg",
-              category: PODCAST_MOTION_CATEGORY,
-              channelHandle: "@podswish",
-            },
+            createShortItem(
+              "ServerVid01",
+              "Synced via Secure Server Endpoint",
+              "2026-12-15T14:00:00Z",
+            ),
           ],
         }),
         { status: 200, headers: { "Content-Type": "application/json" } },
@@ -322,32 +409,181 @@ describe("Client YouTube Shorts sync & localStorage cache (@podswish)", () => {
   });
 });
 
-describe("Podcast with Motion Graphics portfolio UI & inline 9:16 playback", () => {
-  it("defaults to Podcast with Motion Graphics on initial load and plays Shorts inline via youtube-nocookie", () => {
+describe("Multi-category Portfolio tabs, Channel filter, and Deduplicated All view", () => {
+  it("renders the exact 7 tabs in order, defaults to Podcast, shares @podswish videos with Motion Graphics, and deduplicates in All", () => {
     vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("Offline test"));
     const { container } = render(<PortfolioPage />);
     const portfolio = container.querySelector("#portfolio") as HTMLElement | null;
     expect(portfolio).not.toBeNull();
 
     const scoped = within(portfolio!);
-    const defaultTab = scoped.getByRole("tab", { name: PODCAST_MOTION_CATEGORY });
-    expect(defaultTab).toHaveAttribute("aria-selected", "true");
+    const tabs = scoped.getAllByRole("tab");
+    expect(tabs.map((tab) => tab.textContent)).toEqual([
+      "Podcast",
+      "Motion Graphics",
+      "UGC & Short-Form Ads",
+      "AI Video & Commercials",
+      "Video Editing & Post-Production",
+      "Static Ad Creatives",
+      "All",
+    ]);
 
-    const cards = scoped.getAllByTestId("youtube-short-card");
-    expect(cards.length).toBeGreaterThan(0);
+    // Default active tab is "Podcast"
+    expect(tabs[0]).toHaveAttribute("aria-selected", "true");
 
-    const firstFrame = scoped.getAllByTestId("youtube-short-frame")[0];
-    expect(firstFrame.className).toContain("aspect-[9/16]");
+    // YouTube Channel selector bar is visible even with 1 channel ([All Channels] [@podswish])
+    const channelBar = scoped.getByTestId("youtube-channel-subfilters");
+    expect(within(channelBar).getByRole("button", { name: "All Channels" })).toBeInTheDocument();
+    expect(within(channelBar).getByRole("button", { name: /@podswish/i })).toBeInTheDocument();
 
+    // Displays latest 8 Shorts by default and expands to all 13
+    const podcastIds = scoped
+      .getAllByTestId("youtube-short-card")
+      .map((card) => card.getAttribute("data-video-id"));
+    expect(podcastIds).toHaveLength(8);
+
+    const toggleButton = scoped.getByTestId("toggle-all-shorts");
+    expect(toggleButton).toHaveTextContent(`Show All ${FALLBACK_PODSWISH_SHORTS.length} Shorts`);
+    fireEvent.click(toggleButton);
+    expect(scoped.getAllByTestId("youtube-short-card")).toHaveLength(
+      FALLBACK_PODSWISH_SHORTS.length,
+    );
+    expect(toggleButton).toHaveTextContent("Show Latest 8");
+
+    // Switching to "Motion Graphics" shows the exact same @podswish synced videos via multi-category tagging
+    fireEvent.click(scoped.getByRole("tab", { name: "Motion Graphics" }));
+    const motionCards = scoped.getAllByTestId("youtube-short-card");
+    expect(motionCards).toHaveLength(FALLBACK_PODSWISH_SHORTS.length);
+    expect(motionCards[0].getAttribute("data-video-id")).toBe(podcastIds[0]);
+    expect(scoped.getByTestId("youtube-channel-subfilters")).toBeInTheDocument();
+
+    // Switching to "All" deduplicates by video ID so shared videos appear ONCE — never duplicated
+    fireEvent.click(scoped.getByRole("tab", { name: "All" }));
+    const allYouTubeIds = scoped
+      .getAllByTestId("youtube-short-card")
+      .map((card) => card.getAttribute("data-video-id"));
+    expect(allYouTubeIds).toHaveLength(FALLBACK_PODSWISH_SHORTS.length);
+    expect(new Set(allYouTubeIds).size).toBe(allYouTubeIds.length);
+
+    // Inline playback stays inside the 9:16 card via youtube-nocookie
     const newestShort = FALLBACK_PODSWISH_SHORTS[0];
-    const playButton = scoped.getByRole("button", { name: `Play ${newestShort.title}` });
-    fireEvent.click(playButton);
-
+    fireEvent.click(scoped.getByRole("button", { name: `Play ${newestShort.title}` }));
     const iframe = portfolio!.querySelector("iframe");
     expect(iframe).not.toBeNull();
     expect(iframe?.getAttribute("src")).toBe(getYouTubeEmbedUrl(newestShort.id));
-    expect(iframe?.getAttribute("src")).toContain("https://www.youtube-nocookie.com/embed/");
-    expect(iframe?.getAttribute("src")).toContain("autoplay=1");
+  });
+
+  it("keeps all manual case study categories properly assigned and balanced", () => {
+    vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("Offline test"));
+    const { container } = render(<PortfolioPage />);
+    const portfolio = container.querySelector("#portfolio") as HTMLElement;
+    const scoped = within(portfolio);
+
+    // UGC & Short-Form Ads: 4 vertical items
+    fireEvent.click(scoped.getByRole("tab", { name: "UGC & Short-Form Ads" }));
+    const ugcCards = scoped.getAllByTestId("portfolio-project-card");
+    expect(ugcCards.map((c) => c.getAttribute("data-project-title"))).toEqual([
+      "Short-Form Video Creative",
+      "CAQ All-White Shoes UGC",
+      "UGC Ads Collection",
+      "Multi-Language UGC Ultimate Videos",
+    ]);
+
+    // AI Video & Commercials: 01 -> 02 -> 03 vertical + dedicated 16:9 horizontal row
+    fireEvent.click(scoped.getByRole("tab", { name: "AI Video & Commercials" }));
+    const aiVerticalCards = within(scoped.getByTestId("ai-vertical-grid")).getAllByTestId(
+      "portfolio-project-card",
+    );
+    expect(aiVerticalCards.map((c) => c.getAttribute("data-project-title"))).toEqual([
+      "AI Cinematic Ad 01 — Interrogation Concept",
+      "AI Cinematic Ad 02 — Athletic Footwear Spec",
+      "AI Cinematic Ad 03 — Apparel Brand Story",
+    ]);
+    expect(scoped.getByTestId("ai-horizontal-showcase").getAttribute("data-project-title")).toBe(
+      "AI Lip-Sync Testimonials",
+    );
+
+    // Video Editing & Post-Production: 2 horizontal items
+    fireEvent.click(scoped.getByRole("tab", { name: "Video Editing & Post-Production" }));
+    const editingCards = scoped.getAllByTestId("portfolio-project-card");
+    expect(editingCards.map((c) => c.getAttribute("data-project-title"))).toEqual([
+      "Video Enhancement Reel",
+      "One Roofing Short Ads",
+    ]);
+
+    // Static Ad Creatives: 2 static ad systems
+    fireEvent.click(scoped.getByRole("tab", { name: "Static Ad Creatives" }));
+    const staticCards = scoped.getAllByTestId("portfolio-project-card");
+    expect(staticCards.map((c) => c.getAttribute("data-project-title"))).toEqual([
+      "PRACTS Static Product Ads",
+      "Localized Static Ad Creatives",
+    ]);
+  });
+
+  it("supports multiple YouTube channels with automatic 9:16 vs 16:9 aspect-ratio matching and channel filtering", () => {
+    const channels: YouTubeChannelConfig[] = [
+      YOUTUBE_CHANNELS[0],
+      {
+        id: "secondchannel",
+        name: "Motion Studio",
+        handle: "@motionstudio",
+        channelId: "UC9999999999999999999999",
+        categories: [MOTION_GRAPHICS_CATEGORY],
+        videoType: "longform",
+        cutoffDate: "2026-12-02T00:00:00Z",
+      },
+    ];
+
+    const multiVideos: YouTubeShort[] = [
+      createShortItem(
+        "PodShort001",
+        "PodSwish Vertical Short",
+        "2026-12-14T12:00:00Z",
+        channels[0],
+      ),
+      createShortItem(
+        "LongForm002",
+        "Motion Graphics Showreel 16:9",
+        "2026-12-15T12:00:00Z",
+        channels[1],
+        "longform",
+      ),
+    ];
+
+    render(
+      <PodcastShortsShowcase
+        shorts={multiVideos}
+        channels={channels}
+        activeCategoryLabel={MOTION_GRAPHICS_CATEGORY}
+        isLoading={false}
+        isSyncing={false}
+        onRefresh={() => {}}
+      />,
+    );
+
+    const subfilters = screen.getByTestId("youtube-channel-subfilters");
+    expect(within(subfilters).getByRole("button", { name: "All Channels" })).toBeInTheDocument();
+    expect(within(subfilters).getByRole("button", { name: /@podswish/i })).toBeInTheDocument();
+    expect(within(subfilters).getByRole("button", { name: /@motionstudio/i })).toBeInTheDocument();
+
+    // Both 9:16 vertical and 16:9 horizontal grids render with matching native aspect ratios
+    const verticalGrid = screen.getByTestId("youtube-vertical-grid");
+    const horizontalGrid = screen.getByTestId("youtube-horizontal-grid");
+    expect(within(verticalGrid).getByTestId("youtube-short-frame").className).toContain(
+      "aspect-[9/16]",
+    );
+    expect(within(horizontalGrid).getByTestId("youtube-short-frame").className).toContain(
+      "aspect-[16/9]",
+    );
+
+    // Filter to @motionstudio only
+    fireEvent.click(within(subfilters).getByRole("button", { name: /@motionstudio/i }));
+    expect(screen.getAllByTestId("youtube-short-card")).toHaveLength(1);
+    expect(screen.getByText("Motion Graphics Showreel 16:9")).toBeInTheDocument();
+
+    // Back to All Channels
+    fireEvent.click(within(subfilters).getByRole("button", { name: "All Channels" }));
+    expect(screen.getAllByTestId("youtube-short-card")).toHaveLength(2);
   });
 
   it("renders a friendly 9:16 loading skeleton when loading with no items yet", () => {
